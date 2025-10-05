@@ -1,9 +1,4 @@
-# Required unless TEST_MODE=true or LLM_PROVIDER=codex-cli
-export ANTHROPIC_AUTH_TOKEN=sk-ant-...
-# or
-export ANTHROPIC_API_KEY=sk-ant-...
-```
-Use `ANTHROPIC_AUTH_TOKEN` when possible; `ANTHROPIC_API_KEY` is accepted as a fallback. When `LLM_PROVIDER=claude-cli`, ensure the Claude CLI is already authenticated because the bot does not inject credentials for that mode.
+# CLI Entry Point
 
 ## Set wiki repository URL
 ```bash
