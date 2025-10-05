@@ -1,47 +1,140 @@
-I'll analyze the repository structure and examine key files to identify the architectural patterns and create a comprehensive Architecture.md document.Now let me examine some of the prompt files to better understand the AI-driven workflow:Perfect! Now I have a comprehensive understanding of the repository. Let me create the Architecture.md document:Let me check if the file exists first:The file exists, so I need to read it first:Now I can write the comprehensive Architecture.md file:I've created a comprehensive Architecture.md document for your repository. Here's what I've included:
+# Architecture
 
-## Summary
+## Overview
 
-The document provides a complete architectural analysis of the Wiki Bot application:
+This is a **documentation generation system** built using a **layered architecture** with clear separation of concerns. The application follows a **pipeline pattern** to crawl source code repositories and automatically generate structured wiki documentation using AI-powered analysis.
 
-### 1. **Overall Architectural Pattern**
-- **Phased Pipeline Architecture** with sequential processing stages
-- **Layered architecture** with separation between data gathering, AI orchestration, and persistence
-- AI-driven workflow using Claude Agent SDK as the intelligence layer
+The system is designed as a **CLI tool** that orchestrates multiple specialized components to analyze codebases and produce high-quality technical documentation.
 
-### 2. **Key Directories**
-Detailed descriptions of:
-- `/src` - Core application logic
-- `/src/prompts` - Template-based AI prompts
-- `/src/wiki-storage` - Storage layer abstractions
-- `/.wiki` - Local wiki checkouts
-- `/backlog` - Planning documents
+## Architectural Pattern
 
-### 3. **Architectural Areas (7 distinct areas)**
-1. **Application Orchestration** - Entry point and workflow coordination
-2. **Configuration Management** - Environment-based config and validation
-3. **Repository Analysis** - Filesystem crawling and structure building
-4. **AI-Powered Generation** - Core documentation engine using Claude SDK
-5. **Prompt System** - Template management for AI interactions
-6. **Storage Layer** - Wiki persistence via git operations
-7. **Development & Testing** - Mock implementations and test utilities
+The application follows a **3-tier layered architecture**:
 
-### 4. **Component Interactions**
-- Visual ASCII diagram showing data flow between components
-- Clear hierarchy from entry point through generation to storage
+1. **Entry Layer** (`src/index.ts`) - CLI interface and orchestration
+2. **Processing Layer** (`src/repo-crawler.ts`, `src/wiki-generator.ts`) - Core business logic for analysis and generation
+3. **Infrastructure Layer** (`src/config.ts`, `src/wiki-storage/`, `src/prompts/`) - Configuration, storage, and AI prompt management
 
-### 5. **Data Flow**
-Detailed 4-phase pipeline:
-- Phase 1: Repository Discovery
-- Phase 2: High-Level Documentation  
-- Phase 3: Detailed Documentation
-- Phase 4: Persistence
+The system employs a **pipeline processing model** where:
+- Repository structure is crawled and analyzed
+- AI prompts are dynamically loaded and executed
+- Documentation artifacts are generated and persisted
+- Results are published to various storage backends
 
-### Additional Sections:
-- **System Boundaries** - External dependencies and internal boundaries
-- **Design Patterns** - Strategy, Template Method, Facade, Repository patterns
-- **Future Considerations** - Planned CI/CD integration, scalability notes
-- **Configuration Reference** - Complete environment variable documentation
-- **Developer Guidelines** - How to extend the system
+## Key Directories
 
-The document is technical yet accessible, providing both high-level understanding and practical implementation details for developers working with the codebase.
+### `/src`
+Core application source code containing all business logic and infrastructure components.
+
+### `/src/prompts`
+AI prompt templates stored as markdown files. These prompts drive the documentation generation process by instructing the AI on how to analyze code and produce structured documentation. The `prompt-loader.ts` provides dynamic loading capabilities.
+
+### `/src/wiki-storage`
+Storage abstraction layer supporting multiple backends for persisting generated documentation (Git repositories, GitHub wikis).
+
+### `/.wiki`
+Generated documentation output - serves as both example output and self-documentation for the project itself.
+
+### `/backlog`
+Project management artifacts including TODO lists and feature requests.
+
+## Architectural Areas
+
+### **Repository Analysis**
+The foundational layer that crawls and maps repository structures. This area is responsible for discovering source files, understanding directory hierarchies, and building an in-memory representation of the codebase suitable for AI analysis.
+
+### **Prompt Management**
+A templating system for AI interactions. Manages a collection of specialized markdown-based prompts that guide the AI through different documentation generation tasks (architectural overview, API documentation, area-specific deep-dives, etc.).
+
+### **Wiki Generation Pipeline**
+The core orchestration engine that coordinates the documentation generation workflow. Executes a multi-stage pipeline: identifying relevant files → extracting architectural areas → generating area-specific documentation → creating navigation structures.
+
+### **Storage Abstraction**
+Infrastructure layer providing pluggable backends for persisting documentation. Abstracts away the specifics of different storage mechanisms (Git operations, GitHub API interactions) behind a common interface.
+
+### **Configuration Management**
+Centralized configuration handling for repository paths, output locations, storage backends, and AI agent settings. Provides environment-based configuration with sensible defaults.
+
+### **Agent Integration**
+Wrapper layer for AI agent SDK interactions. Provides mocking capabilities for testing and abstracts the specifics of agent communication protocols.
+
+## Component Interactions
+
+```
+┌─────────────────┐
+│   CLI Entry     │
+│   (index.ts)    │
+└────────┬────────┘
+         │
+         ▼
+┌─────────────────────────────────────┐
+│   Wiki Generator (Orchestrator)    │
+│   - Coordinates generation flow    │
+│   - Manages AI interactions        │
+└──────┬──────────────┬───────────────┘
+       │              │
+       ▼              ▼
+┌──────────────┐  ┌──────────────────┐
+│ Repo Crawler │  │ Prompt Loader    │
+│ - Scans dirs │  │ - Loads templates│
+│ - Maps files │  │ - Injects context│
+└──────────────┘  └──────────────────┘
+       │              │
+       └──────┬───────┘
+              │
+              ▼
+       ┌──────────────┐
+       │ Agent SDK    │
+       │ - AI calls   │
+       └──────┬───────┘
+              │
+              ▼
+       ┌──────────────────┐
+       │ Storage Layer    │
+       │ - Git Manager    │
+       │ - GitHub Writer  │
+       └──────────────────┘
+```
+
+### Key Dependencies
+
+- **Wiki Generator** depends on Repo Crawler for source analysis and Prompt Loader for AI instructions
+- **Prompt Loader** reads template files and injects runtime context (file paths, code samples)
+- **Storage Layer** is pluggable and accessed through abstract interfaces
+- **Agent Integration** provides the AI capabilities consumed by the orchestration layer
+
+## Data Flow
+
+1. **Input Phase**: User provides repository path and configuration via CLI
+2. **Discovery Phase**: Repository crawler scans the directory structure and identifies relevant source files
+3. **Analysis Phase**: 
+   - AI agent analyzes repository structure to identify architectural areas
+   - Specialized prompts guide the AI to extract patterns, dependencies, and component relationships
+4. **Generation Phase**: 
+   - Documentation is generated for each identified area
+   - Home page, sidebar navigation, and cross-references are created
+5. **Persistence Phase**: Generated markdown is written to the configured storage backend (local filesystem, Git repo, GitHub wiki)
+
+### System Boundaries
+
+**Inputs:**
+- Source code repository (filesystem)
+- Configuration files (`.env`, `config.ts`)
+- AI prompt templates (`.md` files in `/src/prompts`)
+
+**Outputs:**
+- Structured markdown documentation
+- Git repository with wiki content
+- GitHub wiki pages (when configured)
+
+**External Dependencies:**
+- AI Agent SDK for natural language processing
+- Git for version control operations
+- GitHub API for wiki publishing
+
+## Design Principles
+
+- **Modularity**: Clear separation between analysis, generation, and storage concerns
+- **Extensibility**: Pluggable storage backends and customizable prompt templates
+- **Automation**: End-to-end pipeline requiring minimal manual intervention
+- **AI-Powered**: Leverages large language models for intelligent code analysis and documentation generation
+- **Self-Documenting**: The system documents itself, serving as a reference implementation
