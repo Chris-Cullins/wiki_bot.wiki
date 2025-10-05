@@ -1,148 +1,102 @@
-I'll analyze the repository structure and existing documentation to generate a comprehensive Home page.```markdown
 # Wiki Bot
 
-**AI-powered documentation generator that automatically creates comprehensive GitHub wiki documentation for your codebase**
+**AI-powered documentation generator for GitHub repositories**
 
----
+Wiki Bot is an automated documentation system that analyzes your codebase and generates comprehensive, structured wiki documentation using AI. Built on the Anthropic Claude Agent SDK, it intelligently maps your repository structure, identifies architectural patterns, and creates detailed technical documentation with minimal manual intervention.
 
 ## Overview
 
-Wiki Bot is an intelligent documentation system that leverages the Anthropic Claude Agent SDK to analyze your repository and generate high-quality, structured wiki pages. It crawls your codebase, identifies architectural patterns, and creates comprehensive documentation that helps developers understand and contribute to your project more effectively.
+This tool eliminates the burden of maintaining up-to-date documentation by automatically generating GitHub wiki pages that accurately reflect your codebase. It analyzes source code, understands architectural patterns, and produces developer-focused documentation that explains both the "what" and the "why" of your system.
 
-The tool operates through a multi-phase workflow that systematically documents your repository—from high-level architectural overviews to detailed component-level documentation.
-
----
+**Current Status:** 🚧 Work in Progress - Phase 1 (Core generation) complete, Phase 2 (GitHub integration) in development
 
 ## Key Features
 
-### 🤖 Automated Documentation Generation
-Analyzes your entire codebase and generates structured, comprehensive wiki pages without manual intervention.
-
-### 🏗️ Architectural Analysis
-Identifies key architectural patterns, areas, and design decisions within your codebase, creating a clear picture of how your system is organized.
-
-### 🔍 Intelligent File Mapping
-Maps source files to relevant documentation sections, ensuring accurate and contextual documentation coverage.
-
-### 📊 Multi-Phase Workflow
-Follows a systematic approach through repository crawling, home page generation, architectural analysis, and detailed area documentation.
-
-### ⚡ Real-time Streaming
-Uses Claude's streaming API for real-time documentation generation with immediate feedback during the process.
-
-### 🔄 CI/CD Integration (Planned)
-Future support for automated documentation updates via git diffs, PR documentation review gates, and incremental wiki updates.
-
----
+- **Automated Repository Analysis** - Recursively scans codebases to build comprehensive file structure maps
+- **AI-Driven Documentation** - Leverages Claude Agent SDK to generate intelligent, context-aware documentation
+- **Architectural Discovery** - Automatically identifies and documents architectural patterns and component relationships
+- **Multi-Phase Generation Pipeline** - Systematic workflow from home page to detailed area-specific documentation
+- **Flexible Storage Backends** - Supports local filesystems, Git repositories, and GitHub wikis
+- **Template-Based Prompts** - Customizable markdown prompt templates with variable injection
+- **Streaming Responses** - Real-time documentation generation with live progress feedback
+- **Future CI/CD Integration** - (Planned) Automated updates from git diffs and PR documentation quality gates
 
 ## Architecture Summary
 
-Wiki Bot follows a **phased pipeline architecture** with distinct layers:
+Wiki Bot follows a **3-tier layered architecture** with clear separation of concerns:
 
-1. **Data Gathering Layer**: Repository crawler that builds a hierarchical file structure
-2. **Intelligence Layer**: Claude Agent SDK orchestrates AI-driven documentation generation
-3. **Prompt System**: Template-based prompt management with variable injection
-4. **Storage Layer**: Git-based wiki persistence and version control
+**Entry Layer** - CLI orchestration (`index.ts`)  
+**Processing Layer** - Analysis and generation (`repo-crawler.ts`, `wiki-generator.ts`)  
+**Infrastructure Layer** - Configuration, storage, and prompt management
 
-### Workflow Phases
+The system implements a **pipeline processing model**:
+1. Repository structure is crawled and analyzed
+2. AI prompts are dynamically loaded with context injection
+3. Documentation artifacts are generated through multi-stage processing
+4. Results are persisted to configured storage backends
 
-```
-Repository → Home Page → Architectural → Area Extraction → Detailed
-Crawling     Generation   Analysis        & Mapping        Documentation
-```
-
-Each phase builds upon the previous, creating progressively more detailed and comprehensive documentation.
-
----
+Key architectural patterns:
+- **Modular design** with pluggable storage backends
+- **Template-based AI prompts** separated from code logic
+- **Streaming API integration** for real-time feedback
+- **Type-safe TypeScript** implementation with strict mode
 
 ## Documentation Sections
 
-Explore the complete documentation:
+### Core Components
+- **[Architecture](Architecture)** - Detailed system architecture, data flow, and design principles
+- **[Configuration Management](Configuration-Management)** - Environment setup, API credentials, and configuration options
 
-- **[Architecture](Architecture)** - Detailed architectural patterns, component interactions, and design decisions
-- **[Configuration Management](Configuration-Management)** - Environment setup, API keys, and configuration options
-- **[Data Processing](Data-Processing)** - Repository crawling and file structure analysis
-- **[API Integration](API-Integration)** - Claude Agent SDK integration and streaming responses
-- **[Storage Layer](Storage-Layer)** - Git repository management and wiki persistence
-- **[Utilities](Utilities)** - Prompt loading system and helper functions
+### Technical Documentation
+- **[Data Processing](Data-Processing)** - Documentation generation pipeline and processing workflow
+- **[API Integration](API-Integration)** - Claude Agent SDK integration and AI interaction patterns
+- **[Storage Layer](Storage-Layer)** - Git repository management and GitHub wiki publishing
 
----
+### Reference
+- **[Utilities](Utilities)** - Helper functions, prompt loading, and supporting infrastructure
 
 ## Quick Start
 
-### Installation
-
 ```bash
-git clone <your-repo-url>
-cd wiki_bot
+# Install dependencies
 npm install
+
+# Configure API credentials
+cp .env.example .env
+# Edit .env and add your ANTHROPIC_API_KEY
+
+# Run in development mode
+npm run dev
+
+# Build for production
 npm run build
+npm start
 ```
-
-### Configuration
-
-Create a `.env` file with your Anthropic API credentials:
-
-```bash
-ANTHROPIC_API_KEY=your_api_key_here
-REPO_PATH=/path/to/your/repository
-REPO_URL=https://github.com/username/repo
-```
-
-### Run
-
-```bash
-npm run dev    # Development mode
-npm start      # Production mode
-```
-
----
 
 ## Technology Stack
 
-- **TypeScript** - Strict mode enabled for type safety
-- **Claude Agent SDK** - AI-powered documentation generation
-- **Node.js** - Runtime environment with ES Modules
-- **Git** - Wiki storage and version control
+- **TypeScript** - Type-safe application development
+- **Node.js** - JavaScript runtime environment
+- **Claude Agent SDK** - AI-powered code analysis and generation
+- **ES Modules** - Modern JavaScript module system
+- **Git** - Version control and wiki storage
 
----
+## Project Roadmap
 
-## Project Status
+**Phase 1** ✅ Core wiki generation (Complete)
+- Repository crawling and analysis
+- Home page and architectural overview generation
+- Area-specific documentation
 
-### ✅ Phase 1 (Complete)
-- Core wiki generation
-- Repository crawling
-- Home page generation
-- Architectural analysis
-- Per-area documentation
-
-### 🚧 Phase 2 (In Progress)
+**Phase 2** 🚧 GitHub Integration (In Progress)
 - GitHub wiki API integration
-- Documentation storage and updates
+- Automated publishing and updates
 
-### 📋 Phase 3 (Planned)
-- CI/CD integration
+**Phase 3** 📋 CI/CD Integration (Planned)
 - Incremental updates from git diffs
-- PR documentation review gates
-- Automated quality checks
+- PR documentation quality gates
+- Automated review workflows
 
 ---
 
-## Contributing
-
-Wiki Bot is designed to be extensible. To add new documentation phases or customize prompts:
-
-1. Add prompt templates in `src/prompts/`
-2. Extend the `WikiGenerator` class in `src/wiki-generator.ts`
-3. Update the workflow in `src/index.ts`
-
----
-
-## License
-
-MIT License - See [LICENSE](LICENSE) for details
-
----
-
-**Note:** This project is currently in development. Features and documentation are actively evolving.
-```
+*This wiki was generated using Wiki Bot - a self-documenting system that serves as its own reference implementation.*
