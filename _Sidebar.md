@@ -2,3 +2,4 @@
 * [[Architecture]]
 * [[AI Orchestration]]
 * [[Repository Analysis]]
+* [[Wiki Management]]
