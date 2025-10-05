@@ -1,28 +1,18 @@
-### `RepoCrawler` Class
-
-The main class exposes two public methods:
-1. `crawl(repoPath)` - Entry point for crawling a repository
-2. `getFilePaths(tree)` - Utility to flatten tree into array of file paths
-
-Internally maintains an `ignoredPaths` Set to skip common non-source directories.
-
 ## How It Works
 
 ### Crawling Workflow
-
-1. **Initialization**: The `crawl()` method is called with a repository root path
-2. **Recursive Traversal**: The private `crawlDirectory()` method walks through each directory:
-   - Reads all entries in the current directory using `fs/promises.readdir()`
-   - Checks each entry against the ignored paths set
-   - Uses `fs/promises.stat()` to determine if entry is a file or directory
-   - For directories: recursively crawls and attaches results as children
-   - For files: creates a leaf node with file metadata
-3. **Path Normalization**: All paths are converted to relative paths from the repository root using `path.relative()`
-4. **Tree Construction**: Returns a hierarchical `FileNode` tree representing the entire repository
+1. **Initialization**: `crawl(repoPath)` is invoked with the absolute repository root. It delegates to the private `crawlDirectory()` method with both the current directory and the original root.
+2. **Recursive Traversal**: `crawlDirectory()` walks each directory:
+   - Reads entries with `fs/promises.readdir()`.
+   - Skips entries whose names match the hardcoded `ignoredPaths`.
+   - Calls `fs/promises.stat()` to distinguish files from directories (symlinks are followed).
+   - Recursively processes directories, collecting their child `FileNode`s.
+   - Creates leaf nodes for files with their relative paths.
+3. **Path Normalization**: All node paths are derived via `path.relative(rootPath, targetPath)`. The root directory uses `path: '.'` and `name: 'root'` for consistency.
+4. **Tree Construction**: Each call returns a `FileNode` subtree that is attached to its parent, producing a full repository tree when the recursion finishes.
 
 ### Ignored Paths Strategy
-
-The crawler maintains a hardcoded set of commonly ignored directories:
+The crawler skips a fixed list of directories that typically contain build artifacts, dependency caches, or other non-source files:
 
 ```typescript
 private ignoredPaths = new Set([
@@ -36,34 +26,28 @@ private ignoredPaths = new Set([
 ]);
 ```
 
-This prevents the crawler from wasting time on files that are not relevant to documentation and keeps the resulting tree focused on source code.
+Matches are performed against raw entry names returned by `readdir()`, so nested directories with these names are also ignored.
 
 ### Tree to List Conversion
-
-The `getFilePaths()` method flattens the tree structure into a simple array of file paths using a depth-first traversal:
-
-1. Start at the root node
-2. For each node:
-   - If it's a file, add its path to the result array
-   - If it's a directory, recursively traverse its children
-3. Return the complete list of file paths
-
-This is useful for downstream operations that need to iterate over all files without navigating the tree structure.
+`getFilePaths()` performs a depth-first traversal that:
+1. Visits each node in order.
+2. Pushes `node.path` into a result array whenever `node.type === 'file'`.
+3. Recurses into `children` for directory nodes.
+The resulting array preserves the traversal order and contains relative paths suitable for downstream analysis.
 
 ## Important Functions/Classes
 
 ### `async crawl(repoPath: string): Promise<FileNode>`
+**Purpose**: Public entry point to produce the repository tree.
 
-**Purpose**: Public entry point for crawling a repository.
+**Parameters**
+- `repoPath`: Absolute path to the repository root directory.
 
-**Parameters:**
-- `repoPath`: Absolute path to the repository root directory
+**Returns**: Root `FileNode` (`name: 'root'`, `path: '.'`) containing nested files and directories.
 
-**Returns**: A `FileNode` representing the root of the repository with all nested files and directories
+**Usage Context**: Invoked during application startup in `src/index.ts` to obtain both the hierarchical tree and the flattened file list.
 
-**Usage Context**: Called once at application startup in `src/index.ts` to build the initial repository snapshot
-
-**Example:**
+**Example**
 ```typescript
 const crawler = new RepoCrawler();
 const repoStructure = await crawler.crawl('/path/to/repo');
@@ -72,45 +56,40 @@ const repoStructure = await crawler.crawl('/path/to/repo');
 ---
 
 ### `private async crawlDirectory(dirPath: string, rootPath: string): Promise<FileNode>`
+**Purpose**: Performs the recursive filesystem walk.
 
-**Purpose**: Internal recursive method that performs the actual directory traversal.
+**Parameters**
+- `dirPath`: Absolute path to the current directory.
+- `rootPath`: Absolute path to the root directory (used to derive relative paths).
 
-**Parameters:**
-- `dirPath`: Absolute path to the current directory being crawled
-- `rootPath`: Absolute path to the repository root (used for calculating relative paths)
+**Returns**: A directory `FileNode` with populated `children`.
 
-**Returns**: A `FileNode` representing the current directory and its contents
+**Implementation Notes**
+- Uses `readdir()` without `withFileTypes`, so a `stat()` call is required per entry.
+- Skips ignored entry names before issuing `stat()`, avoiding unnecessary I/O.
+- Recursively descends into directories; file nodes include only name, relative path, and `type: 'file'`.
+- Directory node names are derived by taking the last segment of the relative path and defaulting to `'root'` for the top-level directory.
 
-**Implementation Details:**
-- Uses `fs/promises.readdir()` for non-blocking directory reads
-- Skips entries found in `ignoredPaths` set before making additional I/O calls (performance optimization)
-- Uses `fs/promises.stat()` to distinguish files from directories
-- Recursively calls itself for subdirectories
-- Calculates relative paths using Node's `path.relative()` utility
-- For the root node, uses name 'root' instead of an empty string
-
-**Error Handling**: Currently no explicit error handling; I/O errors will propagate as rejected promises
+**Error Handling**: No explicit error management—any filesystem error rejects the promise and bubbles up.
 
 ---
 
 ### `getFilePaths(tree: FileNode): string[]`
+**Purpose**: Produces a flat array of relative file paths from a previously crawled tree.
 
-**Purpose**: Extract a flat list of all file paths from a repository tree structure.
+**Parameters**
+- `tree`: Root `FileNode` produced by `crawl()`.
 
-**Parameters:**
-- `tree`: The root `FileNode` from a previous crawl operation
+**Returns**: `string[]` containing relative file paths (directories are excluded).
 
-**Returns**: Array of relative file paths (strings)
+**Implementation Notes**
+- Uses an inner `traverse()` closure for stateful recursion.
+- Depth-first order mirrors the tree traversal sequence.
+- Only nodes marked as files are collected.
 
-**Implementation Details:**
-- Uses closure-based `traverse()` function to maintain state
-- Performs depth-first traversal
-- Only includes nodes with `type === 'file'` in the result
-- Maintains order based on directory traversal sequence
+**Usage Context**: Feeds the wiki generator’s file relevance and documentation prompts with a simple list of source files.
 
-**Usage Context**: Used by the wiki generator to identify which files to analyze for documentation
-
-**Example:**
+**Example**
 ```typescript
 const filePaths = crawler.getFilePaths(repoStructure);
 console.log(`Found ${filePaths.length} files`);
@@ -119,32 +98,28 @@ console.log(`Found ${filePaths.length} files`);
 ## Developer Notes
 
 ### Best Practices
-
-1. **Always use relative paths**: The crawler converts all paths to relative paths from the repository root. This ensures documentation is portable across different environments and doesn't leak local file system information.
-
-2. **Extend ignored paths carefully**: If you need to add more ignored directories, update the `ignoredPaths` Set in the constructor. Consider whether the exclusion should be configurable via the `Config` system instead of hardcoded.
-
-3. **Handle large repositories**: The crawler loads the entire directory structure into memory. For extremely large repositories (100k+ files), consider implementing streaming or chunked processing.
-
-4. **Symlink behavior**: The current implementation follows symlinks by default (behavior of `fs.stat()`). If you need to treat symlinks specially, switch to `fs.lstat()`.
+1. **Use relative paths**: All consumers should assume `FileNode.path` values are relative and rooted at `'.'`.
+2. **Extend ignores deliberately**: Update the `ignoredPaths` set in `RepoCrawler` (or introduce configuration) when skipping additional directories; changes require editing the class itself because the list is not currently configurable.
+3. **Plan for large repositories**: Entire trees are held in memory. Very large repos may warrant streaming approaches or pagination.
+4. **Symlink awareness**: `stat()` follows symlinks. Switch to `lstat()` if symlinks need bespoke handling.
 
 ### Gotchas and Limitations
+⚠️ **No error handling**: Permission issues (e.g., `EACCES`) abort the crawl. Wrap calls in try/catch if resilience is required.
 
-⚠️ **No error handling**: The crawler doesn't gracefully handle permission errors or inaccessible directories. A single `EACCES` error will cause the entire crawl to fail. Consider adding try-catch blocks around I/O operations for production use.
+⚠️ **Memory usage**: Every node persists in memory. Expect ~200–300 bytes per node, which can add up in large repos.
 
-⚠️ **Memory usage**: The entire repository structure is loaded into memory as a nested object tree. For repositories with 10k+ files, this can consume significant memory (estimate ~200 bytes per file node).
+⚠️ **No progress reporting**: Long-running crawls provide minimal console feedback. Hook in progress logging when instrumenting.
 
-⚠️ **No progress reporting**: Long-running crawls provide no feedback. Consider adding progress callbacks or event emitters for better UX in large repositories.
+⚠️ **Hardcoded ignore list**: Runtime configuration is not yet supported. Consider plumbing ignores through the `Config` system or a `.wikiignore` file.
 
-⚠️ **Hardcoded ignore list**: The ignored paths are not configurable. Future enhancement: accept ignore patterns via configuration or `.wikiignore` file similar to `.gitignore`.
+⚠️ **Hidden files included**: Files beginning with `.` are crawled unless explicitly ignored.
 
-⚠️ **Hidden files**: The crawler includes hidden files (files starting with `.`) except for explicitly ignored ones like `.git`. This may or may not be desired depending on your documentation needs.
+⚠️ **Root naming**: The root directory is always reported as `name: 'root'`, with `path: '.'`.
 
-⚠️ **Root node naming**: The root directory always gets the name 'root' instead of the actual directory name. This is intentional for consistency but may be surprising.
+⚠️ **Windows path quirk**: Directory names are derived via `relative(...).split('/')`; on Windows this can leave backslashes in directory names. Adjust the implementation when full cross-platform fidelity is required.
 
 ### Integration Points
-
-The `RepoCrawler` is used by the main application (`src/index.ts`) in the following sequence:
+Used in `src/index.ts` as the first step of the documentation workflow:
 
 ```typescript
 const crawler = new RepoCrawler();
@@ -152,45 +127,39 @@ const repoStructure = await crawler.crawl(repoPath);
 const filePaths = crawler.getFilePaths(repoStructure);
 ```
 
-The resulting data is then passed to:
-- **`WikiGenerator.generateHomePage()`**: Uses the tree structure to create overview documentation
-- **`WikiGenerator.generateArchitecturalOverview()`**: Analyzes the structure to identify architectural patterns
-- **`WikiGenerator.identifyRelevantFiles()`**: Uses the flat file list to find files relevant to specific architectural areas
+Results feed into:
+- `WikiGenerator.generateHomePage()` – uses the tree structure for overview prompts.
+- `WikiGenerator.generateArchitecturalOverview()` – summarizes architecture from the tree.
+- `WikiGenerator.identifyRelevantFiles()` – filters files per architectural area using the flattened list.
 
 ### Performance Considerations
-
-- **Crawl time**: Expect ~1-5ms per directory on modern SSDs. A repository with 1000 directories will take 1-5 seconds to crawl.
-- **Memory footprint**: Approximately 200-300 bytes per `FileNode`. A 10,000 file repository will use ~2-3 MB of memory for the tree.
-- **Optimization opportunity**: The crawler currently makes sequential `stat()` calls. Parallelizing with `Promise.all()` could improve performance by 2-3x.
+- **Crawl time**: Roughly 1–5 ms per directory on modern SSDs; 1,000 directories can take a few seconds.
+- **Sequential stats**: `stat()` calls are issued sequentially, leaving room for batching or parallelism via `Promise.all()` where safe.
+- **Memory footprint**: Expect multi-megabyte usage for repositories with tens of thousands of files.
 
 ## Usage Examples
 
 ### Basic Repository Crawling
-
 ```typescript
 import { RepoCrawler } from './repo-crawler.js';
 
 const crawler = new RepoCrawler();
 const repoPath = '/path/to/my/project';
 
-// Crawl the repository
 const tree = await crawler.crawl(repoPath);
 
-console.log(`Root directory: ${tree.name}`);
-console.log(`Type: ${tree.type}`);
-console.log(`Number of top-level items: ${tree.children?.length || 0}`);
+console.log(`Root directory: ${tree.name}`);         // 'root'
+console.log(`Path: ${tree.path}`);                   // '.'
+console.log(`Items at top level: ${tree.children?.length ?? 0}`);
 ```
 
 ### Getting All File Paths
-
 ```typescript
 const crawler = new RepoCrawler();
 const tree = await crawler.crawl('./my-project');
 
-// Extract flat list of all files
 const allFiles = crawler.getFilePaths(tree);
 
-// Filter for specific file types
 const tsFiles = allFiles.filter(path => path.endsWith('.ts'));
 const mdFiles = allFiles.filter(path => path.endsWith('.md'));
 
@@ -199,12 +168,11 @@ console.log(`Markdown files: ${mdFiles.length}`);
 ```
 
 ### Walking the Tree Manually
-
 ```typescript
-function printTree(node: FileNode, indent: string = '') {
+function printTree(node: FileNode, indent = '') {
   const icon = node.type === 'directory' ? '📁' : '📄';
   console.log(`${indent}${icon} ${node.name}`);
-  
+
   if (node.children) {
     for (const child of node.children) {
       printTree(child, indent + '  ');
@@ -217,20 +185,19 @@ printTree(tree);
 ```
 
 ### Finding Specific Files
-
 ```typescript
 function findFile(tree: FileNode, fileName: string): FileNode | null {
   if (tree.type === 'file' && tree.name === fileName) {
     return tree;
   }
-  
+
   if (tree.children) {
     for (const child of tree.children) {
       const result = findFile(child, fileName);
       if (result) return result;
     }
   }
-  
+
   return null;
 }
 
@@ -241,7 +208,6 @@ if (configFile) {
 ```
 
 ### Counting Files by Extension
-
 ```typescript
 const tree = await crawler.crawl('./my-project');
 const allFiles = crawler.getFilePaths(tree);
@@ -257,23 +223,3 @@ console.log('Files by extension:');
 for (const [ext, count] of extensionCounts) {
   console.log(`  .${ext}: ${count}`);
 }
-```
-
-### Custom Ignore Patterns
-
-If you need to extend the ignored paths list for a specific use case:
-
-```typescript
-class CustomRepoCrawler extends RepoCrawler {
-  constructor(additionalIgnores: string[] = []) {
-    super();
-    // Access to ignoredPaths is private, so this requires modification
-    // Consider making ignoredPaths protected in the base class
-    for (const ignore of additionalIgnores) {
-      this.ignoredPaths.add(ignore);
-    }
-  }
-}
-
-// Usage
-const crawler = new CustomRepoCrawler(['tmp', 'logs', '.vscode']);

@@ -3,3 +3,4 @@
 * [[CLI Entry Point]]
 * [[Configuration Manager]]
 * [[Query Factory LLM Adapters]]
+* [[Repository Crawler]]
