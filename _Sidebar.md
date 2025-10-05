@@ -1,4 +1,5 @@
 * [[Home]]
 * [[Architecture]]
+* [[Documentation Generation]]
 * [[LLM Orchestration]]
 * [[Repository Analysis]]
