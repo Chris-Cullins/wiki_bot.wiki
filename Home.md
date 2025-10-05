@@ -2,72 +2,64 @@
 
 ## Project Snapshot
 
-Wiki Bot is an AI-powered documentation generator that automatically creates comprehensive GitHub wiki pages for software repositories. Built with TypeScript and powered by the Anthropic Claude Agent SDK, it analyzes codebases to produce structured, maintainable documentation that captures architectural patterns, key components, and system interactions. The tool supports flexible LLM providers including the Agent SDK, Claude CLI, and Codex CLI for adaptable deployment options.
+Wiki Bot is an AI-powered documentation generator that automatically creates comprehensive GitHub wiki pages for code repositories. Built with TypeScript and the Anthropic Claude Agent SDK, it analyzes codebases to generate structured documentation including architectural overviews, feature areas, and developer onboarding guides. The tool supports flexible LLM providers (Agent SDK, Claude CLI, or Codex CLI) and offers both initial documentation generation and incremental updates.
 
 ## Key Features
 
-- **Automated Multi-Phase Documentation Generation**: Systematically creates Home, Architecture, and area-specific wiki pages through intelligent repository analysis
-- **Intelligent Architectural Pattern Recognition**: Identifies and documents key architectural areas, component relationships, and data flow patterns
-- **Flexible LLM Provider Support**: Choose between Anthropic Agent SDK, Claude CLI, or Codex CLI backends to control API usage and execution environment
-- **Incremental Documentation Updates**: Supports reading existing wiki pages and updating them intelligently rather than regenerating from scratch
-- **GitHub Wiki Integration**: Directly writes generated documentation to GitHub wiki repositories using git worktree workflows
-- **Template-Driven Prompt System**: Maintains separation between code and prompts with variable injection for easy iteration and customization
+- **Automated Wiki Generation** – Crawls repositories and generates Home, Architecture, and feature-area documentation pages
+- **Multi-Phase Analysis** – Systematically identifies architectural patterns, extracts logical areas, and maps files to documentation sections
+- **Incremental Updates** – Supports updating existing wiki pages by analyzing git diffs and integrating changes
+- **Flexible LLM Backends** – Choose between Anthropic Agent SDK, Claude CLI, or Codex CLI based on your workflow
+- **Streaming Responses** – Real-time documentation generation with streaming API support for faster feedback
 
 ## Architecture Highlights
 
-- **Multi-Phase Workflow Engine**: Orchestrates repository crawling, home page generation, architectural analysis, area extraction, and detailed documentation in a systematic pipeline
-- **Agent-Powered Analysis**: Leverages Claude's reasoning capabilities to understand code structure, identify patterns, and generate contextual documentation using streaming responses
-- **Modular Provider System**: Abstract query factory pattern allows swapping between different LLM execution backends (Agent SDK, CLI wrappers) without changing core logic
+- **Template-Driven Prompts** – Markdown prompt files with variable injection enable rapid iteration without code changes
+- **Hierarchical Documentation Workflow** – Orchestrates crawling, home page creation, architectural analysis, area extraction, and detailed documentation in sequence
+- **GitHub Wiki Integration** – Commits generated Markdown directly to GitHub wiki repositories via local cloning and pushing
 
 ## Important Directories
 
-- `src/`: Core TypeScript application source code including generators, crawlers, and GitHub integration
-- `src/prompts/`: Markdown template files containing generation and update prompts with variable placeholders
-- `src/github/`: GitHub-specific functionality for wiki writing, git repository management, and worktree operations
-- `.wiki/` and `.wiki.ao/`: Local wiki storage directories containing generated documentation pages and sidebars
-- `backlog/`: Development task tracking and future feature planning documents
+- `src/` – Core application logic including orchestration, crawling, generation, and GitHub integration
+- `src/prompts/` – Markdown templates for each documentation phase (home page, architecture, area docs, extraction)
+- `src/github/` – Git repository manager and GitHub wiki writer for cloning, reading, and committing wiki pages
+- `backlog/` – Development tasks and feature backlog tracking
+- `test-mode.sh` – Shell script for running the bot in test mode without making API calls
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (runtime environment)
-- npm or compatible package manager
-- Anthropic API key (for Agent SDK) or Claude/Codex CLI installed and authenticated (for CLI providers)
+- Node.js (ES Modules support)
+- TypeScript 5.7+
+- Anthropic API key (or Claude/Codex CLI installed and authenticated)
 - Git (for GitHub wiki integration)
 
 ### Setup
 
 1. Clone the repository and install dependencies:
    ```bash
+   git clone <repository-url>
+   cd wiki_bot
    npm install
    ```
 
-2. Copy `.env.example` to `.env` and configure:
-   ```bash
-   cp .env.example .env
-   ```
+2. Configure environment variables by copying `.env.example` to `.env` and setting:
+   - `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN`
+   - Optionally `LLM_PROVIDER` (defaults to `agent-sdk`)
+   - Optionally `REPO_PATH` and `REPO_URL` for the target repository
 
-3. Set required environment variables:
-   - `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` (for Agent SDK)
-   - `LLM_PROVIDER` (optional: `agent-sdk`, `claude-cli`, or `codex-cli`)
-   - `REPO_PATH` (optional: repository to document, defaults to current directory)
-
-4. Build the project:
+3. Build and run:
    ```bash
    npm run build
+   npm start
    ```
 
-5. Run in development mode:
+4. For development with live reloading:
    ```bash
    npm run dev
    ```
 
-6. Or run in production mode:
-   ```bash
-   npm start
-   ```
-
 ## Documentation Links
 
-- [Architecture](Architecture.md) – Detailed architectural overview including patterns, component interactions, and system diagrams
+- [Architecture](Architecture.md) – Detailed architectural patterns, component interactions, data flow, and system design

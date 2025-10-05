@@ -1,7 +1,1 @@
 * [[Home]]
-* [[Architecture]]
-* [[AI Orchestration]]
-* [[Configuration Runtime]]
-* [[Prompt Engineering]]
-* [[Repository Analysis]]
-* [[Wiki Management]]
