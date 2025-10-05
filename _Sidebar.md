@@ -2,6 +2,7 @@
 * [[Architecture]]
 * [[CLI Entry Point]]
 * [[Configuration Manager]]
+* [[Prompts]]
 * [[Query Factory LLM Adapters]]
 * [[Repository Crawler]]
 * [[Wiki Generator]]
