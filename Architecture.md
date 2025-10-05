@@ -1,35 +1,45 @@
 # Architecture
+
 ## Summary
-The project is a modular TypeScript/Node.js pipeline that crawls a codebase, assembles prompt context, and delegates documentation generation to an LLM. It focuses on transforming repository structure and file content into curated GitHub wiki pages while keeping the orchestration extensible for future CI-driven updates.
+
+This is a CLI-based documentation generator that analyzes TypeScript/JavaScript repositories and automatically produces GitHub wiki pages describing architectural patterns, key areas, and component relationships. It follows a layered architecture with distinct concerns for repository analysis, LLM-based documentation generation, and wiki publishing.
 
 ## Architectural Pattern
-- **Style**: Layered pipeline with modular services and externalized adapters
-- **Key Technologies**: Node.js ES modules, TypeScript, Anthropic Claude Agent SDK, optional `claude`/`codex` CLIs, Git for wiki persistence
+
+- **Style**: Layered pipeline architecture with separation between data gathering, LLM orchestration, and output generation
+- **Key Technologies**: TypeScript, Node.js, Anthropic Agent SDK, Git/GitHub APIs, Markdown/Mermaid
 
 ## Key Directories
-- `src/`: Orchestrates configuration, crawling, prompt execution, and documentation flow via modules such as `src/index.ts:13` and shared services like `src/query-factory.ts:15`.
-- `src/github/`: Handles wiki persistence through git-aware writers and repository lifecycle management (`src/github/github-wiki-writer.ts:28`, `src/github/git-repository-manager.ts:23`).
-- `src/prompts/`: Stores markdown prompt templates loaded and parameterized by the prompt loader (`src/prompt-loader.ts:11`).
-- `backlog/`: Captures roadmap items and TODOs that guide upcoming architectural capabilities (`backlog/TODO.md:1`).
+
+- `src/`: Core application logic including entry points and orchestration
+- `src/prompts/`: LLM prompt templates for extracting architecture, generating documentation, and updating wiki pages
+- `src/github/`: Git repository management and GitHub wiki publishing utilities
+- `backlog/`: Project planning and task tracking documentation
+- Root configuration files: TypeScript config, package management, and architecture/design documentation
 
 ## Architectural Areas
-- **Pipeline Orchestration** — Coordinates configuration, repository crawling, LLM calls, and optional wiki persistence to drive end-to-end documentation runs (`src/index.ts:13`).
-- **Repository Discovery** — Builds an ignore-aware file tree and flattened path list to contextualize downstream prompts (`src/repo-crawler.ts:18`).
-- **Prompt & LLM Execution** — Loads templates, injects repo context, normalizes responses, and abstracts provider differences when querying Claude or CLI adapters (`src/wiki-generator.ts:21`, `src/query-factory.ts:15`).
-- **Documentation Persistence** — Writes generated pages and navigation to a GitHub wiki repository with git lifecycle safeguards (`src/github/github-wiki-writer.ts:48`).
-- **Configuration & Observability** — Centralizes environment-driven settings and lightweight debug logging that govern runtime behavior (`src/config.ts:41`, `src/logging.ts:1`).
+
+- **Repository Analysis** — Crawls local repositories to discover file structures, respects `.gitignore`, and provides file metadata for architectural analysis
+- **LLM Orchestration** — Loads prompts, constructs queries for Claude Agent SDK, and coordinates multi-step documentation generation workflows
+- **Documentation Generation** — Transforms repository analysis into structured wiki content including architectural overviews, area-specific pages, and navigation
+- **GitHub Integration** — Manages Git operations and publishes generated Markdown content to GitHub wiki repositories
+- **Configuration & Utilities** — Provides logging, configuration management, and reusable helper functions for prompt loading and query construction
 
 ## Component Interactions
-- The main entrypoint loads configuration, resolves the target repo, and wires the crawler, wiki generator, and optional wiki writer (`src/index.ts:17`).
-- RepoCrawler returns a hierarchical FileNode tree that the generator reuses for both architectural summaries and area-focused prompts (`src/index.ts:54`, `src/wiki-generator.ts:214`).
-- WikiGenerator wraps prompt loading, provider-specific query execution, and response normalization before updating the shared documentation map (`src/wiki-generator.ts:29`, `src/wiki-generator.ts:117`).
-- When configured, the GitHubWikiWriter stages generated markdown, manages sidebar navigation, and pushes commits via the repository manager (`src/github/github-wiki-writer.ts:51`, `src/github/git-repository-manager.ts:134`).
+
+- The wiki generator orchestrates the entire pipeline, delegating to specialized modules for each phase
+- The repository crawler provides file system analysis to the prompt-based query factory
+- The query factory combines prompts with repository data and invokes the Anthropic Agent SDK (or mock for testing)
+- Generated Markdown flows from LLM responses through the wiki writer to the GitHub repository
+- Configuration and logging utilities provide cross-cutting concerns across all layers
 
 ## Data Flow
-- Target repository → `RepoCrawler` builds ignore-aware file tree → feeds structure summaries into prompt templates (`src/repo-crawler.ts:36`).
-- File tree and selected file contents → `WikiGenerator` crafts prompts → LLM provider returns markdown → generator normalizes and stores pages (`src/wiki-generator.ts:214`).
-- Generated documentation set → optional `GitHubWikiWriter` persists markdown to a Git-backed wiki, staging and pushing changes upstream (`src/github/github-wiki-writer.ts:103`).
-- External dependencies include Anthropic APIs or local CLI binaries for generation and GitHub wiki remotes for storage.
+
+- Local repository file system → `repo-crawler.ts` → file tree and metadata
+- File metadata + prompt templates → `query-factory.ts` → LLM queries
+- Anthropic Agent SDK → structured documentation responses
+- Documentation Markdown → `github-wiki-writer.ts` → committed wiki pages
+- External dependencies: Anthropic API for LLM inference, GitHub for wiki storage
 
 ## Diagram
 
@@ -37,9 +47,14 @@ The project is a modular TypeScript/Node.js pipeline that crawls a codebase, ass
 
 ```mermaid
 graph TD
-    IDX[Orchestrator] --> RC[Crawler]
-    IDX --> WG[Generator]
-    RC --> WG
-    WG --> LLM[LLM Provider]
-    WG --> GW[GitHub Wiki]
+    CLI[index.ts Entry Point] --> WG[wiki-generator.ts]
+    WG --> RC[repo-crawler.ts]
+    WG --> QF[query-factory.ts]
+    QF --> PL[prompt-loader.ts]
+    QF --> SDK[Anthropic Agent SDK]
+    WG --> GW[github-wiki-writer.ts]
+    GW --> GR[git-repository-manager.ts]
+    RC --> FS[File System]
+    GR --> GH[GitHub Wiki Repo]
+    SDK --> API[Anthropic API]
 ```
