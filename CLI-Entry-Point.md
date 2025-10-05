@@ -1,8 +1,6 @@
 # CLI Entry Point
 
-## Set wiki repository URL
-```bash
-# Either variable name works
+## Either variable name works
 export GITHUB_WIKI_URL=https://github.com/username/repo.wiki.git
 # or
 export WIKI_REPO_URL=https://github.com/username/repo.wiki.git
@@ -26,7 +24,16 @@ npm start
 ```
 The CLI defaults to `process.cwd()` when `REPO_PATH` is unset. Set `REPO_URL` for metadata about the canonical GitHub repository when available.
 
-### Test Mode (No API Calls)
+## LLM Provider Selection
+```bash
+# Defaults to agent-sdk if unset
+export LLM_PROVIDER=agent-sdk   # Uses Anthropic Agent SDK streaming API
+export LLM_PROVIDER=claude-cli  # Executes the Claude CLI (`claude -p`)
+export LLM_PROVIDER=codex-cli   # Executes the Codex CLI (`codex exec`)
+```
+The LLM provider determines which AI service powers prompt execution during documentation generation. When using `codex-cli`, no Anthropic API key is required.
+
+## Test Mode (No API Calls)
 ```bash
 export TEST_MODE=true
 export WIKI_REPO_URL=https://github.com/username/repo.wiki.git
@@ -37,7 +44,7 @@ npm start
 ```
 `TEST_MODE=true` routes all LLM calls through the in-repo mock adapter, so no Anthropic credentials are required and no API usage occurs.
 
-### Custom Repository Path
+## Custom Repository Path
 ```bash
 export REPO_PATH=/path/to/other/repo
 export REPO_URL=https://github.com/username/other-repo
@@ -46,38 +53,29 @@ npm start
 ```
 This allows documenting another checkout while running the CLI from the Wiki Bot project.
 
-### Development Mode with Live Reload
+## Development Mode with Live Reload
 ```bash
 npm run dev
 ```
 Runs `src/index.ts` with `tsx`, enabling faster iteration without a build step. Environment variables behave the same as in production mode.
 
-### Fresh Wiki Clone Mode
+## Fresh Wiki Clone Mode
 ```bash
 export WIKI_REPO_MODE=fresh
 export GITHUB_WIKI_URL=https://github.com/username/repo.wiki.git
 npm start
 ```
-Forces a fresh clone of the wiki before each run. Use `WIKI_REPO_MODE=incremental` to reuse existing pages during iterative runs.
+Forces a fresh clone of the wiki before each run. Use `WIKI_REPO_MODE=incremental` to reuse existing pages during iterative runs or `WIKI_REPO_MODE=reuse-or-clone` to reuse the existing repository without updates.
 
-### Custom API Base URL
+## Custom API Base URL
 ```bash
 export ANTHROPIC_BASE_URL=https://custom-proxy.example.com
 export ANTHROPIC_API_KEY=sk-ant-...
 npm start
 ```
-Overrides the Anthropic endpoint when routing through a proxy.
+Overrides the Anthropic endpoint when routing through a proxy. Only applies when using `agent-sdk` as the LLM provider.
 
 ## Incremental Documentation
 To merge updates into existing wiki pages, enable incremental mode:
 ```bash
 export INCREMENTAL_DOCS=true
-```
-With this flag and a configured wiki repo, the CLI reads current pages before regenerating sections, allowing iterative improvements rather than wholesale overwrites.
-
-## LLM Provider Selection
-```bash
-# Defaults to agent-sdk if unset
-export LLM_PROVIDER=agent-sdk   # Uses Anthropic Agent SDK streaming API
-export LLM_PROVIDER=claude-cli  # Executes the Claude CLI (`claude -p`)
-export LLM_PROVIDER=codex-cli   # Executes the Codex CLI (`codex exec`)
