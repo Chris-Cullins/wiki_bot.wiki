@@ -13,7 +13,7 @@
            ▼
 ┌─────────────────────────────────────────────┐
 │ Query Factory & LLM Adapters                │
-│ (`src/llm/query-factory.ts`)                │
+│ (`src/query-factory.ts`)                    │
 │  └─ Agent SDK / Claude CLI / Codex CLI /    │
 │     Mock Query (`src/mock-agent-sdk.ts`)    │
 └──────────┬──────────────────────────────────┘
@@ -29,8 +29,8 @@
 │  │   (`src/prompts/prompt-loader.ts`,        │
 │  │    `src/prompts/*.md`)                    │
 │  └─ Wiki Storage                             │
-│      (`src/wiki-storage/github-wiki-writer.ts`│
-│       + `src/wiki-storage/git-repository-manager.ts`)│
+│      (`src/github/github-wiki-writer.ts`     │
+│       + `src/github/git-repository-manager.ts`)│
 └──────────────────────────────────────────────┘
 
 ## Execution Flow
@@ -53,7 +53,7 @@
 - Enforces Anthropic credentials unless `LLM_PROVIDER=codex-cli` or `TEST_MODE=true`, and surfaces all wiki persistence options (`WIKI_REPO_MODE`, custom commit message, shallow clone).
 - Supports repository path overrides (`REPO_PATH`) and custom Anthropic base URLs.
 
-### Query Factory & LLM Adapters (`src/llm/query-factory.ts`, `src/mock-agent-sdk.ts`)
+### Query Factory & LLM Adapters (`src/query-factory.ts`, `src/mock-agent-sdk.ts`)
 - Returns a query function compatible with Agent SDK streaming semantics.
 - Wraps CLI providers using `child_process.spawn`, handling stdout aggregation, non-zero exits, and missing binaries (`ENOENT`) with clear error messages.
 - Converts Codex CLI JSON lines into plain text, guaranteeing downstream consumers always receive Markdown.
@@ -66,7 +66,7 @@
 
 ### Prompt Loader & Templates (`src/prompts/prompt-loader.ts`, `src/prompts/*.md`)
 - Loads Markdown templates at runtime, replaces `{{variable}}` placeholders, and keeps prompt wording version-controlled.
-- Ships paired “generate” and “update” templates for home, architecture, and area pages to support incremental revisions.
+- Ships paired "generate" and "update" templates for home, architecture, and area pages to support incremental revisions.
 - Injects repository structure text, existing documentation, and concatenated file snippets into prompts.
 
 ### Wiki Generator (`src/wiki-generator.ts`)
@@ -76,7 +76,7 @@
 - Reads relevant file contents, prepends `--- file ---` delimiters, and feeds the snippets back to the LLM for area documentation.
 - Provides placeholders for diff-driven updates and documentation reviews.
 
-### Storage Layer (`src/wiki-storage/`)
+### Storage Layer (`src/github/`)
 - `GitHubWikiWriter` prepares or clones the wiki repository once, rewrites markdown only when content changes, and ensures trailing newlines plus normalized line endings.
 - Automatically maintains `_Sidebar.md`, ordering `Home`, `Architecture`, then remaining pages alphabetically.
 - `GitRepositoryManager` supports `fresh`, `incremental`, and `reuse-or-clone` modes, enforces clean working trees before updates, and redacts sensitive URLs in error traces.
@@ -92,7 +92,7 @@
 - `ensureHeading` guarantees the primary heading matches the expected page title, upgrading misplaced headings to avoid nested duplicates.
 
 ## Operational Modes & Safety Nets
-- **Incremental Docs**: When `INCREMENTAL_DOCS=true`, existing wiki pages seed “update” prompts to preserve authored content.
+- **Incremental Docs**: When `INCREMENTAL_DOCS=true`, existing wiki pages seed "update" prompts to preserve authored content.
 - **Test Mode**: `TEST_MODE=true` swaps in the mock query and dummy API key, enabling end-to-end dry runs without external calls.
 - **Credential Bridging**: Non-CLI providers propagate the configured API key and optional base URL to `process.env` so downstream SDKs work without manual exports.
 - **Repository Hygiene**: Wiki persistence refuses to overwrite local changes silently; warnings highlight uncommitted files before writing.
