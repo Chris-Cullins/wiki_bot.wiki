@@ -2,4 +2,5 @@
 * [[Architecture]]
 * [[Documentation Generation]]
 * [[Orchestration Entry Point]]
+* [[Prompt Management]]
 * [[Repository Crawling]]
