@@ -2,7 +2,7 @@
 
 root/
   README.md, ARCHITECTURE.md, AGENTS.md
-  .env.agent, .env                 # sample and local environment files
+  .env, .env.agent                 # local and sample environment files
   .gitignore
   backlog/                         # planning and TODO tracking
     MY_TODO.md, TODO.md
@@ -29,6 +29,5 @@ root/
   .wiki/                           # generated wiki output (default local target)
   .wiki.ao/                        # alternate wiki workspace used by test-mode script
   test-mode.sh                     # helper script to launch in TEST_MODE
-  dist/                            # build output (created by `npm run build`)
   package.json, package-lock.json
   tsconfig.json
