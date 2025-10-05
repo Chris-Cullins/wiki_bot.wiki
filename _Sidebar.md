@@ -5,3 +5,4 @@
 * [[Prompt Loader Templates]]
 * [[Query Factory LLM Adapters]]
 * [[Repository Crawler]]
+* [[Wiki Generator]]
