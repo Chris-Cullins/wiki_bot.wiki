@@ -1,31 +1,6 @@
 # Configuration Manager
 
-## Important Functions/Classes
-
-### `loadConfig(): Config`
-
-**Purpose:** Load and normalize environment-driven configuration for the entire bot.
-
-**Returns:** A fully typed `Config` object.
-
-**Throws:** Error when Anthropic credentials are required but missing.
-
-**Implementation Details:**
-- Normalizes `LLM_PROVIDER` to a supported `LlmProvider` union and accepts shorthand aliases (`claude`, `codex`, `anthropic`).
-- Determines whether Anthropic credentials are required based on the selected provider (`codex-cli` bypasses the check).
-- Reuses consistent `||` fallback chains for environment variable aliases (tokens, wiki paths, repo URLs).
-- Parses enum-like and boolean environment variables with lowercase normalization and strict string equality.
-- Surfaces optional fields as `undefined`, keeping the function pure and side-effect free.
-
-**Example:**
-```typescript
-const config = loadConfig();
-console.log(`Provider: ${config.llmProvider}`);
-console.log(`Test Mode: ${config.testMode}`);
-console.log(`Incremental Docs: ${config.incrementalDocs}`);
-```
-
-### `Config` Interface
+## `Config` Interface
 
 **Purpose:** Provide a strongly typed contract for configuration consumers.
 
