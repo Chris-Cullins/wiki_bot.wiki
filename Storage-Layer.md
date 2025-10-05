@@ -2,29 +2,43 @@
 
 ```
 writeDocumentation(pages)
-       ↓
-1. Prepare repository (clone/update)
-       ↓
-2. Check status for uncommitted changes
-       ↓
-3. Write all page files (*.md)
-       ↓
-4. Generate and write _Sidebar.md
-       ↓
-5. Stage all changes (git add .)
-       ↓
-6. Commit with message
-       ↓
-7. Push to remote (if changes exist)
+    ↓
+1. Validate input (skip if empty)
+    ↓
+2. Ensure repository prepared
+    ↓
+3. Check for uncommitted changes (warn only)
+    ↓
+4. Write page files
+    ├─ Normalize content (trailing newlines, CRLF)
+    ├─ Diff against existing files
+    └─ Write only changed files
+    ↓
+5. Generate _Sidebar.md
+    ├─ Order: Home → Architecture → Others (sorted)
+    └─ Write if changed
+    ↓
+6. Stage all changes (git add .)
+    ↓
+7. Commit (skip if nothing to commit)
+    ↓
+8. Push to remote (if commit created)
 ```
 
-### Authentication Mechanism
+### Authentication Flow
 
-For HTTPS repositories with tokens:
-1. Parse the remote URL
-2. Inject token as `x-access-token:TOKEN@host`
-3. Use modified URL for clone/push operations
+For HTTPS repositories with personal access tokens:
+
+1. Parse the `remoteUrl` into URL components
+2. Inject credentials as `x-access-token:TOKEN` in the URL authority
+3. Use authenticated URL for `clone` and `push` operations
 4. Sanitize URLs in error messages to prevent token leakage
+
+**Example Transformation:**
+```
+Input:  https://github.com/user/repo.wiki.git
+Output: https://x-access-token:ghp_xxx@github.com/user/repo.wiki.git
+```
 
 ## Important Functions/Classes
 
@@ -36,29 +50,24 @@ For HTTPS repositories with tokens:
 interface GitRepositoryManagerOptions {
   remoteUrl: string;        // Git repository URL
   localPath: string;        // Where to clone/manage repo
-  token?: string;           // PAT for authentication
+  token?: string;           // Personal access token for auth
   branch?: string;          // Target branch (default: 'master')
-  mode?: RepositoryMode;    // How to manage repo state
+  mode?: RepositoryMode;    // 'fresh' | 'incremental' | 'reuse-or-clone'
   shallow?: boolean;        // Use --depth 1 for faster clone
 }
 ```
 
 #### `prepare(): Promise<void>`
 
-Main entry point for repository initialization. Behavior depends on `mode`:
+Main entry point for repository initialization. Behavior depends on configured `mode`:
 
-- **`fresh`**: Always removes existing repo and clones fresh copy
-- **`incremental`**: Updates existing repo or clones if not present
-- **`reuse-or-clone`**: Uses existing repo as-is or clones if needed
-
-**Use Cases:**
-- `fresh`: CI environments where clean state is required
-- `incremental`: Development workflows with ongoing updates
-- `reuse-or-clone`: Maximum speed when local state is trusted
+- **`fresh`**: Always removes existing repo and clones a fresh copy. Use in CI or when pristine state is required.
+- **`incremental`**: Updates existing repo via `fetch` + `reset --hard`, or clones if not present. Default mode for active development.
+- **`reuse-or-clone`**: Uses existing repo without any git operations, or clones if missing. Fastest option when local state is trusted.
 
 #### `status(): Promise<RepositoryStatus>`
 
-Returns comprehensive repository state:
+Returns comprehensive repository state information:
 
 ```typescript
 interface RepositoryStatus {
@@ -67,34 +76,51 @@ interface RepositoryStatus {
   branch: string;               // Current branch name
   ahead: number;                // Commits ahead of remote
   behind: number;               // Commits behind remote
-  uncommittedChanges: string[]; // Output of git status --porcelain
+  uncommittedChanges: string[]; // Lines from git status --porcelain
 }
 ```
 
-**Important:** Used to prevent destructive operations when uncommitted changes exist.
+**Used by:** `update()` to prevent destructive operations, `writeDocumentation()` to warn about dirty state.
 
 #### `update(): Promise<void>`
 
-Safely updates repository to latest remote state:
+Safely synchronizes local repository with remote state:
 
 1. Checks for uncommitted changes (throws if found)
-2. Fetches from origin
+2. Fetches latest changes from origin
 3. Switches to target branch if needed
-4. Hard resets to `origin/branch`
+4. Hard resets to `origin/<branch>`
 
-**⚠️ Warning:** This performs a `git reset --hard` and will discard local commits not on remote.
+**⚠️ Warning:** Performs `git reset --hard` which discards local commits not on remote. Only safe because uncommitted changes are checked first.
 
 #### `commit(message: string): Promise<boolean>`
 
-Stages all changes and creates a commit. Returns `true` if commit created, `false` if nothing to commit.
+Stages all changes and creates a commit. Returns `true` if commit was created, `false` if there was nothing to commit.
 
-**Pattern:**
+**Implementation Detail:** Catches "nothing to commit" errors and returns `false` instead of throwing, enabling clean conditional push logic.
+
+**Typical Pattern:**
 ```typescript
-const hasChanges = await manager.commit('Update docs');
+const hasChanges = await manager.commit('Update documentation');
 if (hasChanges) {
   await manager.push();
 }
 ```
+
+#### `clone(): Promise<void>`
+
+Clones the remote repository to the local path.
+
+**Flags Applied:**
+- `--branch <branch>`: Clone specific branch
+- `--depth 1`: Shallow clone if `shallow: true`
+- Authenticated URL injected automatically if token provided
+
+#### `push(): Promise<void>`
+
+Pushes local commits to remote repository using `git push origin HEAD:<branch>`.
+
+**Security:** Uses authenticated URL with sanitized error messages.
 
 ### `GitHubWikiWriter`
 
@@ -103,108 +129,174 @@ if (hasChanges) {
 ```typescript
 interface GitHubWikiWriterOptions {
   wikiRepoUrl: string;        // Git URL for wiki (e.g., repo.wiki.git)
-  localPath: string;          // Local checkout path
-  token?: string;             // GitHub PAT
-  defaultBranch?: string;     // Default: 'master'
+  localPath: string;          // Local checkout directory
+  token?: string;             // GitHub personal access token
+  defaultBranch?: string;     // Branch to push to (default: 'master')
   commitMessage?: string;     // Custom commit message
-  mode?: RepositoryMode;      // Repository mode
+  mode?: RepositoryMode;      // Repository management mode
   shallow?: boolean;          // Use shallow clone
 }
 ```
 
 #### `writeDocumentation(pages: Map<string, string>): Promise<void>`
 
-Main public API. Takes a map of page names to markdown content and persists to wiki.
+Main public API. Persists a map of page names to markdown content as wiki pages.
 
 **Process:**
-1. Validates input (skips if empty)
-2. Prepares repository
-3. Warns if uncommitted changes exist
-4. Writes all pages as `PageName.md` files
-5. Generates `_Sidebar.md` with links
-6. Commits and pushes if changes detected
+1. Validates input (skips if `pages.size === 0`)
+2. Ensures repository is prepared (calls `prepare()` once)
+3. Checks repository status (warns if uncommitted changes exist)
+4. Writes all page files as `PageName.md` (only if content changed)
+5. Generates `_Sidebar.md` with navigation links (only if changed)
+6. Commits changes if any files were updated
+7. Pushes to remote if commit was created
+
+**Content Normalization:**
+- Ensures trailing newline on all files
+- Normalizes CRLF to LF
+- Performs byte-level comparison to avoid spurious updates
+
+#### `readPage(pageName: string): Promise<string | undefined>`
+
+Reads an existing wiki page from the local repository. Returns `undefined` if page doesn't exist.
+
+**Use Case:** Incremental documentation updates where existing content needs to be preserved or augmented.
 
 #### `mapPageNameToFile(pageName: string): string`
 
-Converts human-readable page names to filesystem-safe filenames:
+Converts human-readable page names to filesystem-safe filenames following GitHub wiki conventions.
 
-- `"Home"` → `"Home"` (special case, required by GitHub)
-- `"Storage Layer"` → `"Storage-Layer"`
-- `"API & Config"` → `"API-Config"`
+**Transformation Rules:**
+- `"Home"` → `"Home"` (special case, required by GitHub wikis)
 - Empty/whitespace → `"Page"`
+- Remove all non-alphanumeric characters except spaces, hyphens, underscores
+- Replace spaces with hyphens
+- Preserve original casing
 
-**Rules:**
-- Removes non-alphanumeric characters (except spaces, hyphens, underscores)
-- Replaces spaces with hyphens
-- Preserves case
+**Examples:**
+```typescript
+mapPageNameToFile("Storage Layer")    // → "Storage-Layer"
+mapPageNameToFile("API & Services")   // → "API-Services"
+mapPageNameToFile("home")             // → "Home"
+mapPageNameToFile("  ")               // → "Page"
+```
 
 #### `orderPagesForSidebar(pages: Map<string, string>): string[]`
 
-Creates a sorted list for sidebar navigation:
+Creates a sorted list of page names for sidebar navigation with intelligent ordering:
 
-1. "Home" (if exists) - always first
-2. "Architecture" (if exists) - second
-3. All other pages - alphabetically sorted
+1. **"Home"** (if exists) - Always first
+2. **"Architecture"** (if exists) - Always second
+3. **All other pages** - Alphabetically sorted
 
-**Example Output:**
+**Generated Sidebar Format:**
 ```markdown
 * [[Home]]
 * [[Architecture]]
 * [[API-Layer]]
 * [[Storage-Layer]]
-* [[Testing-Guide]]
+* [[Testing]]
 ```
+
+#### `hasContentChanged(filePath: string, newContent: string): Promise<boolean>`
+
+Performs normalized content comparison to determine if a file needs updating.
+
+**Normalization:**
+- Ensures trailing newline
+- Converts CRLF to LF
+- Byte-level comparison after normalization
+
+**Returns `true` if:**
+- File doesn't exist (ENOENT)
+- File read fails for other reasons (warns and assumes changed)
+- Normalized content differs
 
 ## Developer Notes
 
-### Authentication Best Practices
+### Authentication and Security
 
-1. **Always use tokens for HTTPS**: The token is automatically injected into URLs
-2. **Never log raw URLs**: Use `sanitize: true` in `runGit()` calls that include URLs
-3. **Set `GIT_TERMINAL_PROMPT=0`**: Prevents hanging on credential prompts (already configured)
+**Token Injection:**
+GitHub personal access tokens are injected into HTTPS URLs as `x-access-token:TOKEN@host`. This is the recommended method for automated tools and avoids credential prompts.
 
-### Repository State Management
+**Required Token Scopes:**
+- `repo` - For private repository wikis
+- `public_repo` - For public repository wikis (if writing)
+- No scope needed for read-only access to public wikis
 
-**Critical Safety Feature:**
-The `update()` method checks for uncommitted changes before performing destructive operations. This prevents accidental data loss:
+**Security Best Practices:**
+1. **Always use `sanitize: true`** in `runGit()` calls that include URLs
+2. **Never log raw authenticated URLs** - use `sanitizeGitArgs()`
+3. **Set `GIT_TERMINAL_PROMPT=0`** to prevent interactive credential prompts (already configured in `runGit()`)
 
-```typescript
-const status = await manager.status();
-if (!status.clean) {
-  throw new Error('Cannot update: repository has uncommitted changes');
-}
-```
+### Repository Mode Selection
 
-**When to Use Each Mode:**
+| Mode | Use Case | Safety | Speed | Network I/O |
+|------|----------|--------|-------|-------------|
+| `fresh` | CI pipelines, automated builds | Highest - always pristine | Slowest - full clone every time | High - full clone |
+| `incremental` | Active development, iterative updates | Medium - checks conflicts | Medium - fetch + reset | Medium - fetch only |
+| `reuse-or-clone` | Trusted environments, maximum speed | Lowest - trusts local state | Fastest - no git ops if exists | Low - clone once only |
 
-| Mode | Use Case | Safety | Speed |
-|------|----------|--------|-------|
-| `fresh` | CI, clean builds | Safest - always pristine | Slowest - full clone each time |
-| `incremental` | Active development | Medium - checks for conflicts | Medium - pulls updates |
-| `reuse-or-clone` | Trusted environments | Lowest - trusts local state | Fastest - no git operations |
+**Recommendations:**
+- **CI/CD:** Use `fresh` to guarantee clean state
+- **Development:** Use `incremental` for safety with reasonable performance
+- **Local Testing:** Use `reuse-or-clone` for rapid iteration
 
 ### Common Gotchas
 
-1. **GitHub Wiki Branch Names**: GitHub wikis use `master`, not `main`. Always check the actual branch name.
+#### 1. GitHub Wiki Branch Names
 
-2. **Empty Commits**: The `commit()` method handles this gracefully, returning `false` instead of throwing. Always check the return value before pushing.
+GitHub wikis use `master` by default, **not** `main`. Always verify the actual branch name:
 
-3. **Shallow Clones and History**: If using `shallow: true`, operations requiring full history (like `git log`) may fail or return incomplete data.
+```bash
+git ls-remote --symref https://github.com/user/repo.wiki.git HEAD
+```
 
-4. **File Path Absolute Requirement**: `localPath` must be absolute. Use `resolve()` to ensure this:
-   ```typescript
-   import { resolve } from 'path';
-   const localPath = resolve(options.localPath);
-   ```
+#### 2. Empty Commits
 
-5. **Token Permissions**: The GitHub token needs:
-   - `repo` scope for private wikis
-   - `public_repo` scope for public wikis
-   - No special scope needed if wiki is public and you're only reading
+The `commit()` method returns `false` when there's nothing to commit, rather than throwing an error. Always check the return value before pushing:
+
+```typescript
+const committed = await manager.commit('Update docs');
+if (committed) {
+  await manager.push();
+} else {
+  console.log('No changes to push');
+}
+```
+
+#### 3. Shallow Clones and History
+
+When using `shallow: true`, operations requiring full history may fail or return incomplete results:
+
+- `git log` - Only shows commits in shallow history
+- `git blame` - Limited to available commits
+- `git rev-list` - May produce incorrect ahead/behind counts
+
+**Trade-off:** Shallow clones are 70-90% faster for large repos, but sacrifice full history access.
+
+#### 4. Path Requirements
+
+Both `localPath` and file paths must be **absolute**. Always use `resolve()`:
+
+```typescript
+import { resolve } from 'path';
+
+const manager = new GitRepositoryManager({
+  localPath: resolve(options.localPath),
+  // ...
+});
+```
+
+#### 5. Uncommitted Changes Handling
+
+`GitHubWikiWriter.writeDocumentation()` **warns** about uncommitted changes but continues. `GitRepositoryManager.update()` **throws** and aborts.
+
+**Design Rationale:** Writing documentation is additive (safe to proceed with uncommitted changes), but updating is destructive (requires clean state).
 
 ### Error Handling Patterns
 
-All git operations may throw. Wrap in try-catch for production:
+All git operations may throw errors. Wrap in try-catch for production use:
 
 ```typescript
 try {
@@ -212,8 +304,10 @@ try {
   console.log('✅ Wiki updated successfully');
 } catch (error) {
   if (error.message.includes('uncommitted changes')) {
-    console.error('⚠️  Local wiki has uncommitted changes');
-    // Handle appropriately
+    console.error('⚠️  Repository has uncommitted changes - cannot update');
+    // Decide whether to stash, reset, or abort
+  } else if (error.message.includes('Authentication failed')) {
+    console.error('❌ Invalid GitHub token or insufficient permissions');
   } else {
     console.error('❌ Failed to update wiki:', error);
     throw error;
@@ -224,21 +318,33 @@ try {
 ### Performance Considerations
 
 **Large Repositories:**
-- Use `shallow: true` to reduce clone time (70-90% faster for large repos)
-- Use `mode: 'reuse-or-clone'` in development to avoid repeated network operations
+- Use `shallow: true` to reduce clone time (70-90% faster)
+- Use `mode: 'reuse-or-clone'` in development to avoid repeated network I/O
 
 **Many Pages:**
-- File writes are sequential but I/O-bound. Consider batching if writing 100+ pages
+- File writes are sequential but I/O-bound
+- Consider batching if writing 100+ pages (future optimization)
 - Commit and push are single operations regardless of file count
 
-**Network Optimization:**
-- `prepare()` does network operations (clone/fetch)
-- `push()` does network operations
-- Everything else is local and fast
+**Network Operations:**
+- `prepare()` - Network I/O for clone/fetch
+- `push()` - Network I/O for push
+- All other operations are local filesystem only
+
+**Optimization Example:**
+```typescript
+// Fast mode for local development
+const writer = new GitHubWikiWriter({
+  wikiRepoUrl: 'https://github.com/user/repo.wiki.git',
+  localPath: './.local-wiki',
+  mode: 'reuse-or-clone',  // No fetch/pull
+  shallow: true,           // Fast initial clone
+});
+```
 
 ## Usage Examples
 
-### Basic Usage (from `index.ts`)
+### Basic Usage (Production)
 
 ```typescript
 import { GitHubWikiWriter } from './wiki-storage/github-wiki-writer.js';
@@ -247,20 +353,57 @@ const writer = new GitHubWikiWriter({
   wikiRepoUrl: 'https://github.com/user/repo.wiki.git',
   localPath: '/tmp/repo-wiki',
   token: process.env.GITHUB_TOKEN,
-  commitMessage: 'Automated wiki update',
+  commitMessage: 'Update documentation',
   mode: 'incremental',
 });
 
 const pages = new Map([
-  ['Home', '# Welcome\n\nThis is the home page.'],
-  ['Architecture', '# Architecture\n\nSystem design overview.'],
-  ['API Reference', '# API\n\nEndpoint documentation.'],
+  ['Home', '# Welcome\n\nRepository overview.'],
+  ['Architecture', '# Architecture\n\nSystem design.'],
+  ['API Reference', '# API\n\nEndpoints and usage.'],
 ]);
 
 await writer.writeDocumentation(pages);
 ```
 
-### Advanced: Manual Repository Management
+### CI/CD Integration
+
+```typescript
+// Always use fresh mode in CI for guaranteed clean state
+const writer = new GitHubWikiWriter({
+  wikiRepoUrl: process.env.WIKI_URL,
+  localPath: './temp-wiki',
+  token: process.env.GITHUB_TOKEN,
+  mode: 'fresh',          // Clean slate every run
+  shallow: true,          // Faster clone
+  commitMessage: `CI: Update docs from ${process.env.CI_COMMIT_SHA}`,
+});
+
+try {
+  await writer.writeDocumentation(generatedPages);
+  console.log('✅ Wiki updated in CI');
+} catch (error) {
+  console.error('❌ CI wiki update failed:', error);
+  process.exit(1);
+}
+```
+
+### Local Development (Fast Iteration)
+
+```typescript
+// Maximum speed for local testing
+const writer = new GitHubWikiWriter({
+  wikiRepoUrl: 'https://github.com/user/repo.wiki.git',
+  localPath: './.dev-wiki',
+  token: process.env.GITHUB_TOKEN,
+  mode: 'reuse-or-clone',  // No pulls, reuse local state
+});
+
+// Rapid iteration without network overhead
+await writer.writeDocumentation(testPages);
+```
+
+### Manual Repository Management
 
 ```typescript
 import { GitRepositoryManager } from './wiki-storage/git-repository-manager.js';
@@ -273,72 +416,99 @@ const manager = new GitRepositoryManager({
   mode: 'incremental',
 });
 
-// Prepare repository
+// Initialize
 await manager.prepare();
 
-// Check status
+// Check state
 const status = await manager.status();
 console.log(`Branch: ${status.branch}`);
 console.log(`Clean: ${status.clean}`);
-console.log(`Ahead: ${status.ahead}, Behind: ${status.behind}`);
+console.log(`Ahead/Behind: ${status.ahead}/${status.behind}`);
 
-// Write custom content (manual file operations)
-// ... your file writing logic ...
+// Perform custom file operations
+// ... your logic here ...
 
 // Commit and push
 const committed = await manager.commit('Custom update');
 if (committed) {
   await manager.push();
+  console.log('✅ Changes pushed');
+} else {
+  console.log('ℹ️  No changes to push');
 }
-```
-
-### CI Integration Pattern
-
-```typescript
-// In CI environment - always use fresh mode
-const writer = new GitHubWikiWriter({
-  wikiRepoUrl: process.env.WIKI_URL,
-  localPath: './temp-wiki',
-  token: process.env.GITHUB_TOKEN,
-  mode: 'fresh',          // Clean state guaranteed
-  shallow: true,          // Fast clone
-  commitMessage: `Update from CI - ${process.env.CI_COMMIT_SHA}`,
-});
-
-await writer.writeDocumentation(generatedPages);
-```
-
-### Development Mode (Fast Iteration)
-
-```typescript
-// During development - reuse local wiki
-const writer = new GitHubWikiWriter({
-  wikiRepoUrl: 'https://github.com/user/repo.wiki.git',
-  localPath: './.dev-wiki',
-  token: process.env.GITHUB_TOKEN,
-  mode: 'reuse-or-clone',  // No pulls, maximum speed
-});
-
-await writer.writeDocumentation(testPages);
 ```
 
 ### Incremental Page Updates
 
 ```typescript
-const writer = new GitHubWikiWriter({ /* ... */ });
+const writer = new GitHubWikiWriter({
+  wikiRepoUrl: 'https://github.com/user/repo.wiki.git',
+  localPath: './.wiki',
+  token: process.env.GITHUB_TOKEN,
+  mode: 'incremental',
+});
 
-// First run: Create initial pages
+// First run: Create initial documentation
 await writer.writeDocumentation(new Map([
   ['Home', homeContent],
   ['Architecture', archContent],
 ]));
 
-// Later: Add more pages (previous pages unchanged)
+// Later: Add new page (all existing pages must be included)
 await writer.writeDocumentation(new Map([
   ['Home', homeContent],
   ['Architecture', archContent],
   ['API Reference', apiContent],  // New page
 ]));
 
-// Note: All pages must be provided each time
-// The system doesn't track "only changed pages"
+// Note: Must provide complete page set each time
+// System doesn't track deltas, only diffs file content
+```
+
+### Reading Existing Pages
+
+```typescript
+const writer = new GitHubWikiWriter({ /* ... */ });
+
+// Read existing page content
+const existingHome = await writer.readPage('Home');
+
+if (existingHome) {
+  console.log('Existing home page:', existingHome);
+  // Augment or merge with new content
+} else {
+  console.log('Home page does not exist yet');
+}
+```
+
+### Error Recovery Pattern
+
+```typescript
+const manager = new GitRepositoryManager({
+  remoteUrl: 'https://github.com/user/repo.wiki.git',
+  localPath: './.wiki',
+  token: process.env.GITHUB_TOKEN,
+  mode: 'incremental',
+});
+
+await manager.prepare();
+
+const status = await manager.status();
+
+if (!status.clean) {
+  console.warn('⚠️  Repository has uncommitted changes:');
+  console.warn(status.uncommittedChanges.join('\n'));
+  
+  // Option 1: Stash changes
+  // await manager.runGit(['stash']);
+  
+  // Option 2: Reset hard (destructive!)
+  // await manager.clean();
+  // await manager.clone();
+  
+  // Option 3: Abort and let user decide
+  throw new Error('Cannot proceed with uncommitted changes');
+}
+
+// Safe to proceed
+await manager.update();

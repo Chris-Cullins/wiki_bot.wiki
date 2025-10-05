@@ -5,4 +5,5 @@
 * [[Configuration Manager]]
 * [[Prompt Loader]]
 * [[Repository Crawler]]
+* [[Storage Layer]]
 * [[Wiki Generator]]
