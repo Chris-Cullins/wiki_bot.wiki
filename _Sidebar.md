@@ -2,4 +2,5 @@
 * [[Architecture]]
 * [[CLI Entry]]
 * [[Configuration]]
+* [[Prompt Management]]
 * [[Repository Crawler]]
