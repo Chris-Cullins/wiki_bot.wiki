@@ -2,3 +2,4 @@
 * [[Architecture]]
 * [[Configuration]]
 * [[Entry Point & Orchestration]]
+* [[Repository Analysis]]
