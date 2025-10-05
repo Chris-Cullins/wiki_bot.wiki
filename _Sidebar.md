@@ -4,3 +4,4 @@
 * [[Configuration]]
 * [[Prompt Management]]
 * [[Repository Crawler]]
+* [[Wiki Generator]]
