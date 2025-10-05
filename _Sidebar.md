@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
+* [[Configuration Utilities]]
 * [[Documentation Generation]]
 * [[GitHub Integration]]
 * [[LLM Orchestration]]
