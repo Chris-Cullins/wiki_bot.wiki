@@ -2,46 +2,47 @@
 
 ## Summary
 
-This is an automated GitHub wiki documentation generator that analyzes TypeScript repositories and produces comprehensive architectural documentation using AI-powered analysis. The system crawls repository structures, identifies architectural patterns, and generates or updates wiki pages through a multi-stage AI workflow orchestrated by an LLM agent framework.
+The Wiki Bot is a modular AI-powered documentation generator built with TypeScript that uses a multi-phase workflow to analyze codebases and produce structured GitHub wiki documentation. The system leverages the Anthropic Claude Agent SDK (or alternative CLI providers) to generate documentation through prompt-driven analysis of repository structure and file contents.
 
 ## Architectural Pattern
 
-- **Style**: Pipeline-based automation with AI-driven document generation
-- **Key Technologies**: Node.js, TypeScript, Anthropic Claude API, Git worktrees, GitHub wiki integration, Markdown templating
+- **Style**: Layered pipeline architecture with pluggable LLM providers and template-driven generation
+- **Key Technologies**: TypeScript (ES Modules), Node.js, Anthropic Claude Agent SDK, git CLI (for wiki persistence), dotenv (configuration)
 
 ## Key Directories
 
-- `src/`: Core application logic including repository analysis, wiki generation orchestration, and AI prompt management
-- `src/github/`: Git worktree management and GitHub wiki writer implementations for version-controlled documentation
-- `src/prompts/`: LLM prompt templates defining the multi-stage documentation generation workflow
-- `.wiki/` and `.wiki.ao/`: Output directories for generated wiki content and architectural overview pages
+- `src/`: Core application logic including orchestration, documentation generation, and repository analysis
+- `src/prompts/`: Markdown template files containing AI prompts for different documentation generation phases (home page, architecture, area-specific docs)
+- `src/github/`: Git repository management and GitHub wiki integration layer for persisting generated documentation
 - `backlog/`: Project planning and task tracking documents
-- Root configuration: Environment setup, package manifests, and TypeScript compilation settings
+- `dist/`: Build artifacts created by TypeScript compilation and asset copying
 
 ## Architectural Areas
 
-- **Repository Analysis** — Crawls and indexes repository file structures, identifying architectural patterns and component boundaries through recursive directory traversal and file classification
-- **AI Orchestration** — Manages multi-stage LLM workflows using prompt templates to generate, update, and refine documentation based on repository analysis results
-- **Wiki Management** — Handles Git worktree operations and GitHub wiki publishing, maintaining separate branches for documentation with automated commit and push workflows
-- **Configuration & Runtime** — Provides environment-based configuration management supporting multiple LLM providers (Anthropic API, Claude CLI, mock agents) with credential handling
-- **Prompt Engineering** — Defines structured AI instructions for documentation generation including architectural overviews, area-specific deep dives, and home page synthesis
+- **Orchestration & Entry Point** — Main application flow coordinating repository crawling, multi-phase documentation generation, and optional wiki persistence (src/index.ts:13)
+- **Documentation Generation** — Core AI-powered wiki generation using Claude to analyze code structure, extract architectural areas, and produce polished Markdown pages (src/wiki-generator.ts:18)
+- **Repository Crawling** — Filesystem scanner that builds hierarchical file trees while respecting .gitignore rules and default exclusions (src/repo-crawler.ts:18)
+- **Prompt Management** — Template loading system that injects runtime variables into Markdown prompt files for flexible AI interactions (src/prompt-loader.ts:8)
+- **LLM Provider Abstraction** — Pluggable query execution supporting Anthropic Agent SDK, Claude CLI, and Codex CLI backends (src/query-factory.ts:8)
+- **GitHub Wiki Integration** — Git-based wiki repository management including cloning, page writing, sidebar generation, and automated commits/pushes (src/github/github-wiki-writer.ts:28, src/github/git-repository-manager.ts)
+- **Configuration & Logging** — Environment-based configuration loading and debug logging utilities (src/config.ts:8, src/logging.ts)
 
 ## Component Interactions
 
-- The wiki generator orchestrates the entire pipeline, coordinating repository crawling, AI analysis, and wiki publishing
-- The repository crawler produces structured file inventories consumed by AI prompts for architectural analysis
-- Prompt templates are loaded dynamically and executed through the configured LLM provider (API or CLI)
-- The query factory creates standardized AI requests with system prompts and repository context
-- Git repository manager handles worktree isolation ensuring wiki updates occur in dedicated branches
-- Generated Markdown documents are written through the GitHub wiki writer which commits and pushes changes automatically
+- The entry point (`index.ts`) loads configuration, selects an LLM provider via `query-factory`, and instantiates `RepoCrawler` and `WikiGenerator`
+- `RepoCrawler` traverses the filesystem to build a `FileNode` tree, which is passed to `WikiGenerator` for analysis
+- `WikiGenerator` uses `prompt-loader` to load templated prompts, injects variables, and executes queries through the configured LLM provider
+- Generated documentation flows through a multi-phase pipeline: Home → Architecture Overview → Area Extraction → Per-Area Documentation
+- Optional `GitHubWikiWriter` receives documentation pages and persists them to a git-backed wiki repository via `GitRepositoryManager`
+- Debug logging is threaded throughout components to trace prompt execution and file operations when enabled
 
 ## Data Flow
 
-- CLI invocation → Configuration loading → Repository crawler scans file tree → Structured file list
-- File inventory + Prompt templates → Query factory → LLM provider (Anthropic API or Claude CLI)
-- AI responses → Wiki generator stages (identify files, generate/update docs) → Markdown documents
-- Markdown content → Git repository manager (worktree setup) → GitHub wiki writer → Commit & push
-- Generated wikis stored in `.wiki/` and `.wiki.ao/` directories with sidebar navigation
+- Configuration (`.env`) → `config.ts` → runtime configuration object distributed to components
+- Local repository filesystem → `RepoCrawler` → `FileNode` hierarchical tree
+- `FileNode` tree + prompt templates → `WikiGenerator` → LLM provider (Agent SDK or CLI wrapper) → streamed Markdown responses
+- LLM responses → post-processing (fence stripping, heading normalization, architecture outline enforcement) → structured wiki pages
+- Wiki pages (in-memory Map) → `GitHubWikiWriter` → local git clone → commit/push → remote GitHub wiki repository
 
 ## Diagram
 
@@ -49,16 +50,23 @@ This is an automated GitHub wiki documentation generator that analyzes TypeScrip
 
 ```mermaid
 graph TD
-    CLI[CLI Entry] --> Config[Configuration Loader]
-    Config --> WikiGen[Wiki Generator Orchestrator]
-    WikiGen --> Crawler[Repository Crawler]
-    Crawler --> QueryFactory[Query Factory]
-    WikiGen --> PromptLoader[Prompt Loader]
-    PromptLoader --> QueryFactory
-    QueryFactory --> LLM[LLM Provider API/CLI]
-    LLM --> WikiGen
-    WikiGen --> GitMgr[Git Repository Manager]
-    GitMgr --> WikiWriter[GitHub Wiki Writer]
-    WikiWriter --> WikiRepo[.wiki/ Output]
-    WikiWriter --> AORepo[.wiki.ao/ Output]
+    Entry[index.ts Entry Point] --> Config[config.ts]
+    Entry --> Crawler[RepoCrawler]
+    Entry --> QueryFactory[query-factory.ts]
+    Entry --> WikiGen[WikiGenerator]
+    
+    Crawler --> FileTree[FileNode Tree]
+    QueryFactory --> Provider{LLM Provider}
+    Provider --> AgentSDK[Anthropic Agent SDK]
+    Provider --> ClaudeCLI[Claude CLI]
+    Provider --> CodexCLI[Codex CLI]
+    
+    FileTree --> WikiGen
+    Provider --> WikiGen
+    PromptLoader[prompt-loader.ts] --> WikiGen
+    
+    WikiGen --> Docs[Documentation Pages]
+    Docs --> WikiWriter[GitHubWikiWriter]
+    WikiWriter --> GitManager[GitRepositoryManager]
+    GitManager --> Remote[GitHub Wiki Repo]
 ```
