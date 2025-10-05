@@ -1,38 +1,74 @@
 # Home
+
 ## Project Snapshot
-Wiki Bot is a TypeScript/Node.js automation tool that turns source repositories into polished GitHub wikis using the Anthropic Claude Agent SDK. It crawls project structures, extracts architectural insights, and produces Markdown pages that can be streamed to a GitHub wiki. Configurable LLM providers and incremental modes make it suitable for both initial documentation bootstraps and ongoing upkeep.
+
+Wiki Bot is an AI-powered documentation generator that automatically creates comprehensive GitHub wiki pages for software repositories. Built with TypeScript and powered by the Anthropic Claude Agent SDK, it analyzes codebases to produce structured, multi-page documentation including architectural overviews, component guides, and detailed area-specific pages. The tool supports flexible LLM backends (Agent SDK, Claude CLI, or Codex CLI) and offers both initial documentation generation and incremental updates.
 
 ## Key Features
-- Automated repository crawl that normalizes file trees while honoring `.gitignore` and generated-artifact exclusions.
-- Prompt-driven wiki generation pipeline that covers home pages, architecture summaries, and per-area guides.
-- Pluggable LLM provider layer supporting the Agent SDK, Claude CLI, and Codex CLI adapters.
-- Optional GitHub wiki writer that stages, commits, and pushes generated pages with sidebar updates.
-- Test mode with a mock Agent SDK for low-cost verification of the end-to-end workflow.
+
+- **Automated Wiki Generation**: Crawls repositories and generates complete wiki documentation with minimal configuration
+- **Architectural Analysis**: Identifies key architectural patterns, areas, and component relationships automatically
+- **Intelligent File Mapping**: Uses AI to determine which source files belong to each documentation section
+- **Multi-Phase Workflow**: Systematic approach creating Home, Architecture, and area-specific pages in sequence
+- **Incremental Documentation**: Supports updating existing wiki pages rather than regenerating from scratch
+- **Flexible LLM Providers**: Choose between Anthropic Agent SDK, Claude CLI, or Codex CLI for prompt execution
+- **GitHub Wiki Integration**: Direct integration with GitHub wiki repositories for automated publishing
 
 ## Architecture Highlights
-- Orchestrated pipeline in `src/index.ts` wires configuration, crawling, prompt execution, and markdown assembly through the `WikiGenerator`.
-- Supporting subsystems include the `RepoCrawler` for filesystem discovery, the prompt templating loader, and GitHub wiki persistence utilities.
+
+- **Agent-Driven Architecture**: Built on the Claude Agent SDK with a streaming query interface for real-time documentation generation
+- **Multi-Phase Generation Pipeline**: Sequential workflow (crawl → home → architecture → areas) with intermediate persistence
+- **Template-Based Prompts**: Markdown prompt templates with variable injection stored in `src/prompts/` for easy iteration
+- **Configurable LLM Backend**: Abstracted query factory supports multiple execution modes (SDK, CLI wrappers, mock/test mode)
 
 ## Important Directories
-- `src/`: Core TypeScript sources, including configuration loading, crawler orchestration, and wiki generation logic.
-- `src/github/`: Git-aware helpers that clone wiki repositories, detect status, and push documentation updates.
-- `src/prompts/`: Markdown prompt templates that drive Claude interactions for each documentation task.
-- `backlog/`: Planning artifacts such as `TODO.md` capturing roadmap and outstanding work.
-- `root/`: Project entry files (`README.md`, `ARCHITECTURE.md`, `package.json`) defining usage, architecture intent, and dependencies.
+
+- `src/`: Core TypeScript application source code including all generation logic and utilities
+- `src/prompts/`: Markdown-based AI prompt templates for each documentation generation phase
+- `src/github/`: GitHub wiki API integration for cloning, reading, and publishing wiki pages
+- `backlog/`: Project planning and TODO tracking for future enhancements
+- `.wiki/` (generated): Local clone of GitHub wiki repository for reading/writing documentation
+- `dist/`: Compiled JavaScript output from TypeScript build process
 
 ## Getting Started
+
 ### Prerequisites
-- Node.js 18+ and npm
-- Anthropic API key (`ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`) or a configured Claude/Codex CLI provider
-- Git CLI access for wiki publishing workflows
-- Optional: `.env` management tooling for local configuration
+
+- Node.js (v18 or higher recommended)
+- npm or compatible package manager
+- Anthropic API key (or Claude CLI / Codex CLI installed and authenticated)
+- Git installed and configured
 
 ### Setup
-1. Clone the repository, change into `wiki_bot`, and install dependencies with `npm install`.
-2. Copy `.env.example` to `.env`, then provide Anthropic credentials, wiki repository settings, and any provider overrides.
-3. Run `npm run build` and `npm run type-check` to validate the codebase, then start the bot with `npm run dev` (development) or `npm start` (production) to generate wiki pages.
+
+1. Clone the repository and install dependencies:
+   ```bash
+   git clone <your-repo-url>
+   cd wiki_bot
+   npm install
+   ```
+
+2. Create `.env` file with your Anthropic credentials:
+   ```bash
+   cp .env.example .env
+   # Edit .env and add ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN
+   ```
+
+3. Build the project:
+   ```bash
+   npm run build
+   ```
+
+4. Run the bot in development mode:
+   ```bash
+   npm run dev
+   ```
+
+5. Or run in production mode:
+   ```bash
+   npm start
+   ```
 
 ## Documentation Links
-- [Architecture](Architecture.md) – Detailed design principles, intended functionality, and long-term roadmap for the automation pipeline.
-- [Agent Operations Guide](AGENTS.md) – Mission overview, end-to-end workflow breakdown, configuration matrix, and execution commands.
-- [README](README.md) – Quickstart installation steps, feature highlights, and usage notes for local runs.
+
+- [Architecture](Architecture.md) – Comprehensive architectural overview including patterns, key directories, component interactions, data flow, and system diagrams

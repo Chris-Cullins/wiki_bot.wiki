@@ -1,3 +1,1 @@
 * [[Home]]
-* [[Architecture]]
-* [[Pipeline Orchestration]]
