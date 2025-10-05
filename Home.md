@@ -15,7 +15,14 @@ root/
     query-factory.ts
     prompt-loader.ts
     prompts/
-      *.md prompt templates
+      extract-architectural-areas.md
+      generate-architectural-overview.md
+      generate-area-documentation.md
+      generate-home-page.md
+      identify-relevant-files.md
+      update-architectural-overview.md
+      update-area-documentation.md
+      update-home-page.md
     github/
       git-repository-manager.ts
       github-wiki-writer.ts

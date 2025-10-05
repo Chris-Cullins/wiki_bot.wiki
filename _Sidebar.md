@@ -1,8 +1,1 @@
 * [[Home]]
-* [[Architecture]]
-* [[CLI Entry Point]]
-* [[Configuration Manager]]
-* [[Prompt Loader Templates]]
-* [[Query Factory LLM Adapters]]
-* [[Repository Crawler]]
-* [[Wiki Generator]]
