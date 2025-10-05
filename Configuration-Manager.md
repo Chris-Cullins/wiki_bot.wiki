@@ -1,142 +1,105 @@
-### Configuration Parsing Logic
-
-**API Key Resolution** (supports multiple naming conventions):
-```typescript
-const apiKey = process.env.ANTHROPIC_AUTH_TOKEN 
-  || process.env.ANTHROPIC_API_KEY 
-  || (testMode ? 'test-mode-key' : '');
-```
-
-**GitHub Token Resolution** (supports legacy `GH_TOKEN`):
-```typescript
-githubToken: process.env.GITHUB_TOKEN || process.env.GH_TOKEN
-```
-
-**Repository Mode Validation** (enum parsing with type safety):
-```typescript
-const rawMode = process.env.WIKI_REPO_MODE?.toLowerCase();
-let wikiRepoMode: RepositoryMode | undefined;
-if (rawMode === 'fresh' || rawMode === 'incremental' || rawMode === 'reuse-or-clone') {
-  wikiRepoMode = rawMode;
-}
-```
-
-**Boolean Parsing** (explicit string comparison):
-```typescript
-wikiRepoShallow: process.env.WIKI_REPO_SHALLOW === 'true',
-testMode: process.env.TEST_MODE === 'true',
-```
-
 ### Validation
 
-The `loadConfig()` function performs minimal validation:
-
+`loadConfig()` enforces credential availability only when needed:
 ```typescript
-if (!apiKey && !testMode) {
+const requiresAnthropicKey = llmProvider !== 'codex-cli';
+if (!apiKey && !testMode && requiresAnthropicKey) {
   throw new Error('ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY environment variable is required');
 }
 ```
 
-This ensures the application fails fast on startup if critical configuration is missing, rather than failing later during API calls.
+This ensures the application fails fast when Anthropic credentials are required (Agent SDK or Claude CLI runs) while allowing credential-free operation for the Codex CLI or explicit test mode.
 
 ## Important Functions/Classes
 
 ### `loadConfig(): Config`
 
-**Purpose:** Load and parse all configuration from environment variables
+**Purpose:** Load and normalize environment-driven configuration for the entire bot.
 
-**Returns:** `Config` object with all application settings
+**Returns:** A fully typed `Config` object.
 
-**Throws:** Error if API key is missing in non-test mode
+**Throws:** Error when Anthropic credentials are required but missing.
 
 **Implementation Details:**
-- Checks `TEST_MODE` first to determine if API key is required
-- Uses `||` chaining for fallback resolution (e.g., multiple token names)
-- Parses enum values with lowercase normalization and type guarding
-- Returns `undefined` for optional fields when not provided (TypeScript handles this safely)
+- Normalizes `LLM_PROVIDER` to a supported `LlmProvider` union and accepts shorthand aliases (`claude`, `codex`, `anthropic`).
+- Determines whether Anthropic credentials are required based on the selected provider (`codex-cli` bypasses the check).
+- Reuses consistent `||` fallback chains for environment variable aliases (tokens, wiki paths, repo URLs).
+- Parses enum-like and boolean environment variables with lowercase normalization and strict string equality.
+- Surfaces optional fields as `undefined`, keeping the function pure and side-effect free.
 
 **Example:**
 ```typescript
 const config = loadConfig();
-console.log(`API Key: ${config.apiKey.substring(0, 10)}...`);
+console.log(`Provider: ${config.llmProvider}`);
 console.log(`Test Mode: ${config.testMode}`);
-console.log(`Wiki URL: ${config.wikiRepoUrl || 'Not configured'}`);
+console.log(`Incremental Docs: ${config.incrementalDocs}`);
 ```
 
 ### `Config` Interface
 
-**Purpose:** Type-safe contract for application configuration
+**Purpose:** Provide a strongly typed contract for configuration consumers.
 
 **Key Fields:**
-
-- **`apiKey: string`** - Anthropic API credentials (required but can be dummy value in test mode)
-- **`baseURL?: string`** - Optional custom Anthropic API endpoint (for proxies or enterprise deployments)
-- **`repoUrl?: string`** - GitHub repository URL (informational, not currently used for cloning)
-- **`repoPath?: string`** - Local filesystem path to the repository to document
-- **`githubToken?: string`** - Personal access token for GitHub API and git operations
-- **`wikiRepoUrl?: string`** - Git URL for the wiki repository (e.g., `https://github.com/user/repo.wiki.git`)
-- **`wikiRepoPath?: string`** - Local directory for wiki checkout (defaults to `.wiki` in repo root)
-- **`wikiRepoBranch?: string`** - Branch to push wiki updates to (defaults to `master`)
-- **`wikiCommitMessage?: string`** - Custom commit message for wiki updates
-- **`wikiRepoMode?: RepositoryMode`** - Repository management strategy (`fresh`, `incremental`, `reuse-or-clone`)
-- **`wikiRepoShallow?: boolean`** - Use shallow git clone for faster initial setup
-- **`testMode?: boolean`** - Enable test mode to skip Agent SDK calls and use mock responses
+- **`apiKey: string`** — Anthropic credentials or `'test-mode-key'` when `TEST_MODE=true`.
+- **`baseURL?: string`** — Optional Anthropic API endpoint override.
+- **`repoUrl?: string` / `repoPath?: string`** — Metadata and source location for the repository under analysis.
+- **`githubToken?: string`** — Credentials for wiki pushes (accepts `GITHUB_TOKEN` or `GH_TOKEN`).
+- **`wikiRepoUrl?: string`, `wikiRepoPath?: string`, `wikiRepoBranch?: string`, `wikiCommitMessage?: string`** — GitHub wiki publishing options.
+- **`wikiRepoMode?: RepositoryMode`** — Strategy for preparing the wiki checkout (`fresh`, `incremental`, `reuse-or-clone`).
+- **`wikiRepoShallow?: boolean`** — Enables shallow clones for faster CI setups.
+- **`testMode?: boolean`** — Routes prompts through the mock Agent SDK and relaxes credential checks.
+- **`incrementalDocs?: boolean`** — Opts into reading existing wiki pages for incremental updates.
+- **`llmProvider: LlmProvider`** — Selected LLM runtime (`agent-sdk`, `claude-cli`, or `codex-cli`).
 
 ## Developer Notes
 
 ### Configuration Best Practices
 
 1. **Never commit `.env` files**
-   - The `.env` file contains sensitive API keys and tokens
-   - Always add `.env` to `.gitignore`
-   - Use `.env.example` (without real credentials) as a template for developers
+   - `.env` often contains live Anthropic and GitHub credentials.
+   - Track `.env.example` instead and keep `.env` git-ignored.
 
 2. **Use `.env` for local development only**
-   - The `dotenv` package is designed for development environments
-   - Production deployments should set environment variables through platform-specific mechanisms (AWS Lambda environment variables, Docker secrets, GitHub Actions secrets, etc.)
+   - Production deployments should rely on secure environment variable injection (e.g., GitHub Secrets, Docker secrets, AWS environment settings).
 
 3. **Test mode for development**
-   - Set `TEST_MODE=true` to avoid API charges during development
-   - Test mode uses mock responses from `src/mock-agent-sdk.ts` instead of calling the Anthropic API
-   - API key validation is skipped in test mode (uses dummy key `'test-mode-key'`)
+   - Set `TEST_MODE=true` to exercise the workflow without hitting external APIs.
+   - Automatically substitutes a dummy key and uses `src/mock-agent-sdk.ts`.
 
 4. **Multiple naming conventions supported**
-   - `ANTHROPIC_AUTH_TOKEN` (Agent SDK convention) or `ANTHROPIC_API_KEY` (standard SDK convention)
-   - `GITHUB_TOKEN` (standard) or `GH_TOKEN` (legacy GitHub Actions default)
-   - `GITHUB_WIKI_URL` (explicit) or `WIKI_REPO_URL` (shorter alternative)
-   - `GITHUB_WIKI_PATH` (explicit) or `WIKI_REPO_PATH` (shorter alternative)
+   - Anthropic credentials: `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`.
+   - GitHub tokens: `GITHUB_TOKEN` or `GH_TOKEN`.
+   - Wiki locations: `GITHUB_WIKI_URL`/`WIKI_REPO_URL`, `GITHUB_WIKI_PATH`/`WIKI_REPO_PATH`.
+
+5. **Pick the right LLM provider**
+   - `LLM_PROVIDER=agent-sdk` (default) streams through the SDK.
+   - `LLM_PROVIDER=claude-cli` shells out to the Claude CLI; still requires Anthropic credentials.
+  - `LLM_PROVIDER=codex-cli` shells out to the Codex CLI and is the only mode that skips the Anthropic API key requirement.
+   - Shorthand aliases (`claude`, `codex`, `anthropic`) map to the same providers.
 
 ### Common Gotchas
 
-1. **Repository mode validation is case-sensitive after normalization**
-   - The code calls `.toLowerCase()` on the input, so `WIKI_REPO_MODE=FRESH` works
-   - However, only exact matches to `'fresh'`, `'incremental'`, or `'reuse-or-clone'` are accepted
-   - Invalid values silently default to `undefined`, which causes `GitRepositoryManager` to use its default mode
+1. **Repository mode validation requires exact matches after normalization**
+   - `WIKI_REPO_MODE=FRESH` is accepted, but any value outside the supported set becomes `undefined`, letting downstream defaults apply.
 
-2. **Boolean parsing requires exact string match**
-   - Environment variables are always strings in Node.js
-   - The code checks for `=== 'true'` (case-sensitive string comparison)
-   - Values like `'1'`, `'yes'`, `'TRUE'`, or `'True'` will NOT activate boolean flags
-   - Missing environment variables are `undefined`, which is falsy (correct behavior)
+2. **Boolean parsing uses strict equality**
+   - Only the literal string `'true'` enables the flag. Any other value (including `'True'`, `'1'`, `'yes'`) is treated as `false`.
 
-3. **Path resolution happens in `src/index.ts`, not `loadConfig()`**
-   - `config.repoPath` is the raw environment variable value (may be `undefined`)
-   - The fallback to `process.cwd()` happens in `main()`: `const repoPath = config.repoPath || process.cwd();`
-   - This design keeps `loadConfig()` simple and pure (no side effects or filesystem calls)
+3. **Path resolution remains a caller concern**
+   - `config.repoPath` reflects the raw environment value. `src/index.ts` falls back to `process.cwd()` when absent.
 
-4. **Missing wiki configuration is valid**
-   - If `wikiRepoUrl` is not provided, the application generates documentation but doesn't write it to a wiki
-   - This is intentional to support local-only documentation generation
-   - The code checks `if (!wikiWriter)` and skips wiki writing gracefully
+4. **Missing wiki configuration is acceptable**
+   - Lack of `wikiRepoUrl` disables publishing but still allows local documentation generation.
 
-5. **Agent SDK environment variable propagation**
-   - The Agent SDK reads `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and `ANTHROPIC_BASE_URL` from environment variables
-   - Even though `loadConfig()` reads these into the `config` object, the code must write them back to `process.env` for the Agent SDK to find them
-   - This happens in `src/index.ts` after loading configuration
+5. **LLM provider aliases can mask typos**
+   - Unsupported `LLM_PROVIDER` values silently fall back to `'agent-sdk'`. Double-check the value if you expect CLI execution but see SDK logging.
+
+6. **Incremental docs require both the flag and readable wiki checkout**
+   - `INCREMENTAL_DOCS=true` enables reuse, but the wiki writer must also be configured so the bot can fetch existing pages.
 
 ### Type Safety
 
-The project uses strict TypeScript configuration (`tsconfig.json`):
+The strict TypeScript configuration (`tsconfig.json`) prevents many configuration mistakes:
 
 ```json
 {
@@ -151,26 +114,23 @@ The project uses strict TypeScript configuration (`tsconfig.json`):
 }
 ```
 
-This prevents configuration-related bugs at compile time:
-- All `Config` fields must be explicitly typed
-- Optional fields are marked with `?` and typed as `Type | undefined`
-- Functions must handle `undefined` values explicitly
-- No implicit `any` types allowed
+- Optional properties (`?`) are always treated as `Type | undefined`.
+- Consumers must handle the presence or absence of optional configuration fields explicitly.
+- Return types guard against unhandled branches in configuration logic.
 
 ### Security Considerations
 
 1. **API keys in logs**
-   - Never log the full `config.apiKey` value
-   - Use `config.apiKey.substring(0, 10)` or `config.apiKey ? '***' : 'not set'` for debugging
+   - Avoid printing full credential values. When debugging, truncate or mask (`config.apiKey ? '***' : 'not set'`).
 
 2. **Token exposure in error messages**
-   - The validation error message does NOT include the actual token value
-   - Avoid passing `config` objects to external logging services without sanitization
+   - Validation errors never echo secrets. Maintain that pattern when adding new validation.
 
 3. **Wiki token permissions**
-   - The `githubToken` needs write access to the wiki repository
-   - Use fine-grained GitHub personal access tokens with minimal scope (only wiki access)
-   - For GitHub Actions, use `secrets.GITHUB_TOKEN` which has automatic repo access
+   - Request the narrowest GitHub token scope needed (wiki write access). For CI, `secrets.GITHUB_TOKEN` usually suffices.
+
+4. **Local CLI providers still need secure setup**
+   - Claude/Codex CLI binaries should be installed from trusted sources and run in controlled environments.
 
 ## Usage Examples
 
@@ -182,14 +142,15 @@ ANTHROPIC_API_KEY=sk-ant-api03-yourkeyhere
 REPO_PATH=.
 GITHUB_WIKI_URL=https://github.com/username/repo.wiki.git
 WIKI_REPO_MODE=incremental
+LLM_PROVIDER=agent-sdk
+INCREMENTAL_DOCS=true
 ```
 
 ```typescript
-// src/index.ts
 import { loadConfig } from './config.js';
 
 const config = loadConfig();
-console.log(`Working directory: ${config.repoPath || process.cwd()}`);
+console.log(`Provider: ${config.llmProvider}`);
 console.log(`Wiki configured: ${config.wikiRepoUrl ? 'Yes' : 'No'}`);
 ```
 
@@ -198,16 +159,17 @@ console.log(`Wiki configured: ${config.wikiRepoUrl ? 'Yes' : 'No'}`);
 ```bash
 # .env
 TEST_MODE=true
+LLM_PROVIDER=codex
 REPO_PATH=.
 ```
 
 ```typescript
 const config = loadConfig();
-const queryFn = config.testMode ? createMockQuery() : query;
-console.log(`Using ${config.testMode ? 'mock' : 'real'} Agent SDK`);
+const queryFn = createQueryFunction(config);
+console.log(`Using ${config.testMode ? 'mock' : config.llmProvider} provider`);
 ```
 
-This configuration skips API calls and doesn't require an API key, perfect for testing application logic without incurring API costs.
+This configuration exercises the workflow without real API usage and bypasses Anthropic credentials altogether.
 
 ### Production Deployment (GitHub Actions)
 
@@ -227,18 +189,20 @@ jobs:
           GITHUB_WIKI_URL: https://github.com/${{ github.repository }}.wiki.git
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WIKI_REPO_MODE: fresh
+          LLM_PROVIDER: agent-sdk
         run: npm start
 ```
 
-### Custom API Endpoint
+### CLI-Based Generation Without Anthropic Credentials
 
 ```bash
 # .env
-ANTHROPIC_API_KEY=sk-ant-api03-yourkeyhere
-ANTHROPIC_BASE_URL=https://custom-proxy.example.com
+LLM_PROVIDER=codex-cli
+REPO_PATH=/path/to/repo
+GITHUB_WIKI_URL=https://github.com/username/repo.wiki.git
 ```
 
-Useful for enterprise deployments with API proxies or custom Anthropic API endpoints.
+This setup shells out to the Codex CLI, allowing environments where Anthropic credentials are unavailable but the Codex binary is installed.
 
 ### Shallow Clone for CI
 
@@ -246,10 +210,9 @@ Useful for enterprise deployments with API proxies or custom Anthropic API endpo
 # .env
 WIKI_REPO_SHALLOW=true
 WIKI_REPO_MODE=fresh
+INCREMENTAL_DOCS=false
 GITHUB_WIKI_URL=https://github.com/username/repo.wiki.git
 ```
-
-Reduces clone time in CI environments by using `git clone --depth 1`.
 
 ### Local-Only Documentation Generation
 
@@ -257,7 +220,8 @@ Reduces clone time in CI environments by using `git clone --depth 1`.
 # .env
 ANTHROPIC_API_KEY=sk-ant-api03-yourkeyhere
 REPO_PATH=/path/to/repo
-# No GITHUB_WIKI_URL - documentation generated but not written to wiki
+LLM_PROVIDER=claude
+# No wiki variables => documentation generated locally only
 ```
 
 ```typescript
@@ -266,21 +230,21 @@ const wikiWriter = config.wikiRepoUrl
   ? new GitHubWikiWriter({ /* ... */ })
   : undefined;
 
-// Later in code:
 if (!wikiWriter) {
-  console.log('No wiki configured, documentation generated locally only');
+  console.log('No wiki configured; documentation stays local.');
 }
 ```
 
 ### Programmatic Configuration (for testing)
 
 ```typescript
-// Override environment variables before loading config
 process.env.TEST_MODE = 'true';
 process.env.REPO_PATH = '/tmp/test-repo';
 process.env.WIKI_REPO_MODE = 'fresh';
+process.env.LLM_PROVIDER = 'codex';
 
 const config = loadConfig();
 assert(config.testMode === true);
 assert(config.repoPath === '/tmp/test-repo');
 assert(config.wikiRepoMode === 'fresh');
+assert(config.llmProvider === 'codex-cli');
