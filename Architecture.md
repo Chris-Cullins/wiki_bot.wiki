@@ -26,7 +26,7 @@
 ┌──────────────────────────────────────────────┐
 │ Wiki Generator (`src/wiki-generator.ts`)     │
 │  ├─ Prompt Loader & Templates                │
-│  │   (`src/prompts/prompt-loader.ts`,        │
+│  │   (`src/prompt-loader.ts`,                │
 │  │    `src/prompts/*.md`)                    │
 │  └─ Wiki Storage                             │
 │      (`src/github/github-wiki-writer.ts`     │
@@ -64,7 +64,7 @@
 - Maintains a deduplicated flat file list used to validate LLM-selected files, reducing erroneous wiki references.
 - Ignores common build artifacts and caches to keep prompts focused on source materials.
 
-### Prompt Loader & Templates (`src/prompts/prompt-loader.ts`, `src/prompts/*.md`)
+### Prompt Loader & Templates (`src/prompt-loader.ts`, `src/prompts/*.md`)
 - Loads Markdown templates at runtime, replaces `{{variable}}` placeholders, and keeps prompt wording version-controlled.
 - Ships paired "generate" and "update" templates for home, architecture, and area pages to support incremental revisions.
 - Injects repository structure text, existing documentation, and concatenated file snippets into prompts.
