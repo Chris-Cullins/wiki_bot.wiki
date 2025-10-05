@@ -1,158 +1,127 @@
 # CLI Entry
 
-## Incremental Documentation
-
-When `INCREMENTAL_DOCS=true` (src/index.ts:93-101):
-
-1. Load existing wiki page content if available
-2. Pass to generator as `existingDoc` parameter
-3. Generator uses "update" prompts instead of "generate" prompts
-4. LLM preserves valid existing content while incorporating new information
-
 ## Important Functions/Classes
 
-### loadConfig(): Config
-**Location**: src/config.ts:40
+### `main()` (src/index.ts:11)
+The primary orchestrator function that executes the complete wiki generation workflow. Key responsibilities:
+- Initializes all components with validated configuration
+- Manages the four-stage generation pipeline
+- Handles page name sanitization via `sanitizePageName()` 
+- Coordinates incremental updates and persistence
 
-Parses environment variables into typed configuration object. Handles provider normalization (e.g., "claude" → "claude-cli"), validates required credentials based on provider, and sets sensible defaults.
+### `loadConfig()` (src/config.ts:48)
+Parses environment variables into strongly-typed `Config` object. Critical logic:
+- Provider selection: Maps aliases (`claude`, `codex`, `anthropic`) to canonical types
+- API key resolution: Checks `ANTHROPIC_AUTH_TOKEN` then `ANTHROPIC_API_KEY`
+- Mode parsing: Validates `WIKI_REPO_MODE` against allowed values
+- Throws error if Agent SDK is selected without credentials (unless `TEST_MODE=true`)
 
-**Key validations**:
-- Requires API key for Agent SDK (unless TEST_MODE enabled)
-- Normalizes repository mode to type-safe enum
-- Supports multiple API key environment variable names for flexibility
+### `createQueryFunction()` (src/query-factory.ts:13)
+Factory that returns the appropriate query function. Returns mock implementation in test mode to avoid API costs.
 
-### WikiGenerator.generateAreaDocumentation(area, relevantFiles, existingDoc?)
-**Location**: src/wiki-generator.ts:326
-
-Generates comprehensive documentation for a specific architectural area.
-
-**Process**:
-1. Read contents of all relevant files
-2. Format as delimited blocks for LLM context
-3. Select appropriate prompt template (generate vs. update)
-4. Execute query and collect response
-5. Strip fences and ensure proper heading structure
-
-### createQueryFunction(config): QueryFunction
-**Location**: src/query-factory.ts:15
-
-Factory that returns appropriate query function based on configuration.
-
-**Returns**: Function matching signature `(params: { prompt: string; options?: any }) => Query`
-
-**Provider-specific behavior**:
-- **Agent SDK**: Returns `agentQuery` directly from SDK
-- **CLI providers**: Returns async generator that spawns subprocess and yields single response
-
-### sanitizePageName(name): string
-**Location**: src/index.ts:66
-
-Normalizes area names into valid wiki page identifiers.
-
-**Transformations**:
-- Preserves "Home" with capital H
-- Converts path separators to spaces
-- Removes special characters (keeps alphanumeric, spaces, hyphens, underscores)
+### `sanitizePageName()` (src/index.ts:76)
+Normalizes architectural area names into valid wiki page names:
+- Forces "Home" capitalization for home page
+- Converts slashes to spaces
+- Removes special characters except `_` and `-`
 - Collapses multiple spaces
+
+### `runCommand()` (src/query-factory.ts:70)
+Spawns CLI process and captures stdout/stderr. Handles:
+- `ENOENT` errors with helpful "command not found" message
+- Non-zero exit codes with stderr context
+- Proper stdin/stdout encoding (UTF-8)
+
+### `extractCodexResponse()` (src/query-factory.ts:108)
+Parses Codex CLI's JSONL output stream:
+- Filters for `agent_message` type events
+- Extracts `message.message` text content
+- Joins multiple messages with double newlines
+- Throws if no valid agent messages found
 
 ## Developer Notes
 
-### Adding New LLM Providers
+### Configuration Priority
+- Agent SDK requires `ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY` unless `TEST_MODE=true`
+- Claude/Codex CLI providers don't require Anthropic credentials
+- Environment variable aliases are supported for convenience (e.g., `GH_TOKEN` → `GITHUB_TOKEN`)
 
-To support additional CLI tools:
+### Provider Selection Best Practices
+- **Agent SDK**: Best for programmatic use, requires API key
+- **Claude CLI**: Best for local development with Claude Code installed
+- **Codex CLI**: Alternative CLI option with different feature set
+- **Test Mode**: Use during development to avoid API costs
 
-1. Add provider type to `LlmProvider` union (src/config.ts:3)
-2. Handle normalization in `loadConfig()` (src/config.ts:48-56)
-3. Create factory function in query-factory.ts following pattern:
-   ```typescript
-   function createMyCliQuery(): QueryFunction {
-     return ({ prompt }) => {
-       const iterator = (async function*() {
-         const { stdout } = await runCommand('mycli', [...args], prompt);
-         yield { type: 'assistant' as const, content: stdout };
-       })();
-       return iterator as Query;
-     };
-   }
-   ```
-4. Add case to switch statement in `createQueryFunction()`
+### Page Name Sanitization Gotchas
+- Input `"Data Layer / Models"` becomes `"Data Layer Models"`
+- Input `"home"` (any case) always becomes `"Home"`
+- Empty or whitespace-only names default to `"Page"`
+- Special characters like `@`, `#`, `!` are stripped
+
+### Incremental Documentation Behavior
+When `INCREMENTAL_DOCS=true`:
+- Existing wiki pages are fetched before generation
+- Generators receive `existingContent` parameter
+- Failed reads (e.g., new pages) are logged but don't crash
+- Persistence happens after each stage to save progress
 
 ### Error Handling
-
-- **File read failures**: Logged as warnings, processing continues with available files
-- **JSON parse failures**: Gracefully degrade to empty arrays with console warnings
-- **CLI command failures**: Rejected promises with descriptive error messages including exit codes
-- **Missing CLI binaries**: Explicit ENOENT detection with actionable error message
-
-### Prompt Template System
-
-Prompt files must:
-- Be valid Markdown (for readability during development)
-- Use `{{variableName}}` for runtime injection
-- Be copied to `dist/prompts/` during build (see package.json:10)
-- Handle both "generate" and "update" variants for incremental mode
-
-Variables are replaced globally using regex: `/{{variableName}}/g`
-
-### Test Mode
-
-Set `TEST_MODE=true` to use mock query function (src/mock-agent-sdk.ts) that returns canned responses without API calls. Useful for:
-- Integration testing without API costs
-- Validating orchestration logic
-- Development workflow iteration
+- Fatal errors in `main()` are caught and exit with code 1
+- CLI command failures include stderr output in error message
+- Missing CLI tools produce clear "not found" messages
+- Configuration errors throw immediately during `loadConfig()`
 
 ## Usage Examples
 
-### Basic Execution
+### Running with Different Providers
 
 ```bash
-# Set required environment
-export ANTHROPIC_API_KEY="sk-ant-..."
-export REPO_PATH="/path/to/codebase"
+# Using Agent SDK (default)
+ANTHROPIC_API_KEY=sk-ant-xxx \
+REPO_PATH=/path/to/repo \
+WIKI_REPO_URL=https://github.com/user/repo.wiki.git \
+npm start
 
-# Run documentation generation
-npm run dev
+# Using Claude CLI
+LLM_PROVIDER=claude-cli \
+REPO_PATH=/path/to/repo \
+WIKI_REPO_URL=https://github.com/user/repo.wiki.git \
+npm start
+
+# Using Codex CLI
+LLM_PROVIDER=codex-cli \
+REPO_PATH=/path/to/repo \
+npm start
 ```
 
-### Using Claude CLI Provider
+### Test Mode Development
 
 ```bash
-# Ensure claude CLI is authenticated
-claude auth
-
-# Configure provider
-export LLM_PROVIDER=claude-cli
-export REPO_PATH="/path/to/codebase"
-
-# Run (no API key needed)
-npm run dev
+# Run without API calls (see test-mode.sh)
+TEST_MODE=true \
+WIKI_REPO_URL=https://github.com/user/repo.wiki.git \
+WIKI_REPO_MODE=fresh \
+npm start
 ```
 
 ### Incremental Updates
 
 ```bash
-export ANTHROPIC_API_KEY="sk-ant-..."
-export INCREMENTAL_DOCS=true
-export WIKI_REPO_URL="git@github.com:user/repo.wiki.git"
-
-# First run: generates fresh documentation
-npm run dev
-
-# Subsequent runs: updates existing pages
-npm run dev
+# Update existing wiki with new content
+INCREMENTAL_DOCS=true \
+WIKI_REPO_MODE=incremental \
+ANTHROPIC_API_KEY=sk-ant-xxx \
+npm start
 ```
 
-### Programmatic Integration
+### Build and Deploy
 
-```typescript
-import { loadConfig } from './config.js';
-import { createQueryFunction } from './query-factory.js';
-import { WikiGenerator } from './wiki-generator.js';
+```bash
+# TypeScript compilation with prompt copying
+npm run build
 
-const config = loadConfig();
-const queryFn = createQueryFunction(config);
-const generator = new WikiGenerator(queryFn, config);
+# Type checking without build
+npm run type-check
 
-// Generate specific documentation
-const overview = await generator.generateArchitecturalOverview(repoStructure);
-const areas = await generator.extractArchitecturalAreas(overview);
+# Development with tsx (no build step)
+npm run dev
