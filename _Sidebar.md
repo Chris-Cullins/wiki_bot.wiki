@@ -1,5 +1,1 @@
 * [[Home]]
-* [[Architecture]]
-* [[CLI Entry Point]]
-* [[Configuration Manager]]
-* [[Query Factory LLM Adapters]]
