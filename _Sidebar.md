@@ -1,7 +1,1 @@
 * [[Home]]
-* [[Architecture]]
-* [[CLI Entry]]
-* [[Configuration]]
-* [[Prompt Management]]
-* [[Repository Crawler]]
-* [[Wiki Generator]]
