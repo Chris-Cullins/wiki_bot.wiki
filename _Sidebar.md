@@ -6,3 +6,4 @@
 * [[Prompt Management]]
 * [[Query Generation]]
 * [[Repository Analysis]]
+* [[Wiki Output]]
