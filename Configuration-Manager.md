@@ -1,14 +1,4 @@
-### Validation
-
-`loadConfig()` enforces credential availability only when needed:
-```typescript
-const requiresAnthropicKey = llmProvider !== 'codex-cli';
-if (!apiKey && !testMode && requiresAnthropicKey) {
-  throw new Error('ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY environment variable is required');
-}
-```
-
-This ensures the application fails fast when Anthropic credentials are required (Agent SDK or Claude CLI runs) while allowing credential-free operation for the Codex CLI or explicit test mode.
+# Configuration Manager
 
 ## Important Functions/Classes
 
@@ -74,7 +64,7 @@ console.log(`Incremental Docs: ${config.incrementalDocs}`);
 5. **Pick the right LLM provider**
    - `LLM_PROVIDER=agent-sdk` (default) streams through the SDK.
    - `LLM_PROVIDER=claude-cli` shells out to the Claude CLI; still requires Anthropic credentials.
-  - `LLM_PROVIDER=codex-cli` shells out to the Codex CLI and is the only mode that skips the Anthropic API key requirement.
+   - `LLM_PROVIDER=codex-cli` shells out to the Codex CLI and is the only mode that skips the Anthropic API key requirement.
    - Shorthand aliases (`claude`, `codex`, `anthropic`) map to the same providers.
 
 ### Common Gotchas
