@@ -2,3 +2,4 @@
 * [[Architecture]]
 * [[CLI Entry]]
 * [[Configuration]]
+* [[Repository Analysis]]
