@@ -45,15 +45,23 @@ Key architectural patterns:
 
 ### Core Components
 - **[Architecture](Architecture)** - Detailed system architecture, data flow, and design principles
+- **[Entry Point Orchestration](Entry-Point-Orchestration)** - Application entry point and workflow coordination
 - **[Configuration Management](Configuration-Management)** - Environment setup, API credentials, and configuration options
 
 ### Technical Documentation
+- **[Repository Analysis](Repository-Analysis)** - File system crawling and structure mapping
+- **[Documentation Generation](Documentation-Generation)** - Core generation engine and workflow orchestration
 - **[Data Processing](Data-Processing)** - Documentation generation pipeline and processing workflow
 - **[API Integration](API-Integration)** - Claude Agent SDK integration and AI interaction patterns
+
+### Infrastructure
 - **[Storage Layer](Storage-Layer)** - Git repository management and GitHub wiki publishing
+- **[Prompt Templates](Prompt-Templates)** - AI prompt system and template management
+- **[Utilities](Utilities)** - Helper functions, prompt loading, and supporting infrastructure
 
 ### Reference
-- **[Utilities](Utilities)** - Helper functions, prompt loading, and supporting infrastructure
+- **[AILLM Interface](AILLM-Interface)** - AI/LLM integration layer and mock implementation
+- **[Configuration](Configuration)** - Detailed configuration reference and environment variables
 
 ## Quick Start
 
