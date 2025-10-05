@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
+* [[Configuration Logging]]
 * [[Documentation Generation]]
 * [[GitHub Wiki Integration]]
 * [[Orchestration Entry Point]]
