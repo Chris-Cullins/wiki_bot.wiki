@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
 * [[AI Orchestration]]
+* [[Configuration Runtime]]
 * [[Repository Analysis]]
 * [[Wiki Management]]
