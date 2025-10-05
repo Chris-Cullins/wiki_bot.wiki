@@ -3,4 +3,5 @@
 * [[CLI Entry]]
 * [[Configuration]]
 * [[Prompt Management]]
+* [[Query Generation]]
 * [[Repository Analysis]]
