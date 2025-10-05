@@ -6,3 +6,4 @@
 * [[Query Factory LLM Adapters]]
 * [[Repository Crawler]]
 * [[Wiki Generator]]
+* [[Wiki Storage]]
