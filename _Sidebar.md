@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
+* [[AI LLM Interface]]
 * [[CLI Entry Point]]
 * [[Configuration Manager]]
 * [[Prompt Loader]]
