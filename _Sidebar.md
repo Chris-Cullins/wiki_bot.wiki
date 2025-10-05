@@ -2,6 +2,7 @@
 * [[Architecture]]
 * [[CLI Entry]]
 * [[Configuration]]
+* [[LLM Integration]]
 * [[Prompt Management]]
 * [[Query Generation]]
 * [[Repository Analysis]]
