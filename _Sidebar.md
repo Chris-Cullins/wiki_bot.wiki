@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
 * [[Documentation Generation]]
+* [[GitHub Integration]]
 * [[LLM Orchestration]]
 * [[Repository Analysis]]
