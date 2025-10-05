@@ -3,4 +3,5 @@
 * [[Configuration]]
 * [[Documentation Generation]]
 * [[Entry Point & Orchestration]]
+* [[Prompt Templates]]
 * [[Repository Analysis]]
