@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
 * [[Configuration]]
+* [[Documentation Generation]]
 * [[Entry Point & Orchestration]]
 * [[Repository Analysis]]
