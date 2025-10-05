@@ -1,38 +1,11 @@
-## How It Works
+# Repository Crawler
 
-### Crawling Workflow
-1. **Initialization**: `crawl(repoPath)` is invoked with the absolute repository root. It delegates to the private `crawlDirectory()` method with both the current directory and the original root.
-2. **Recursive Traversal**: `crawlDirectory()` walks each directory:
-   - Reads entries with `fs/promises.readdir()`.
-   - Skips entries whose names match the hardcoded `ignoredPaths`.
-   - Calls `fs/promises.stat()` to distinguish files from directories (symlinks are followed).
-   - Recursively processes directories, collecting their child `FileNode`s.
-   - Creates leaf nodes for files with their relative paths.
-3. **Path Normalization**: All node paths are derived via `path.relative(rootPath, targetPath)`. The root directory uses `path: '.'` and `name: 'root'` for consistency.
-4. **Tree Construction**: Each call returns a `FileNode` subtree that is attached to its parent, producing a full repository tree when the recursion finishes.
-
-### Ignored Paths Strategy
-The crawler skips a fixed list of directories that typically contain build artifacts, dependency caches, or other non-source files:
-
-```typescript
-private ignoredPaths = new Set([
-  'node_modules',  // NPM dependencies
-  '.git',          // Git metadata
-  'dist',          // Build output
-  'build',         // Build output
-  '.next',         // Next.js build cache
-  'coverage',      // Test coverage reports
-  '.cache',        // Various caching directories
-]);
-```
-
-Matches are performed against raw entry names returned by `readdir()`, so nested directories with these names are also ignored.
-
-### Tree to List Conversion
+## Tree to List Conversion
 `getFilePaths()` performs a depth-first traversal that:
 1. Visits each node in order.
 2. Pushes `node.path` into a result array whenever `node.type === 'file'`.
 3. Recurses into `children` for directory nodes.
+
 The resulting array preserves the traversal order and contains relative paths suitable for downstream analysis.
 
 ## Important Functions/Classes
@@ -45,7 +18,7 @@ The resulting array preserves the traversal order and contains relative paths su
 
 **Returns**: Root `FileNode` (`name: 'root'`, `path: '.'`) containing nested files and directories.
 
-**Usage Context**: Invoked during application startup in `src/index.ts` to obtain both the hierarchical tree and the flattened file list.
+**Usage Context**: Invoked during application startup in `src/index.ts:44` to obtain both the hierarchical tree and the flattened file list.
 
 **Example**
 ```typescript
@@ -87,7 +60,7 @@ const repoStructure = await crawler.crawl('/path/to/repo');
 - Depth-first order mirrors the tree traversal sequence.
 - Only nodes marked as files are collected.
 
-**Usage Context**: Feeds the wiki generator’s file relevance and documentation prompts with a simple list of source files.
+**Usage Context**: Called immediately after crawling in `src/index.ts:45` to produce the file list that feeds the wiki generator's file relevance and documentation prompts.
 
 **Example**
 ```typescript
@@ -119,7 +92,7 @@ console.log(`Found ${filePaths.length} files`);
 ⚠️ **Windows path quirk**: Directory names are derived via `relative(...).split('/')`; on Windows this can leave backslashes in directory names. Adjust the implementation when full cross-platform fidelity is required.
 
 ### Integration Points
-Used in `src/index.ts` as the first step of the documentation workflow:
+Used in `src/index.ts:43-45` as the first step of the documentation workflow:
 
 ```typescript
 const crawler = new RepoCrawler();
