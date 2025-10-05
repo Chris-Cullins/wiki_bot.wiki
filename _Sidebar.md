@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
+* [[AI/LLM Interface]]
 * [[Configuration]]
 * [[Documentation Generation]]
 * [[Entry Point & Orchestration]]
