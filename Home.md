@@ -2,73 +2,77 @@
 
 ## Project Snapshot
 
-Wiki Bot is an AI-powered documentation generator that automatically creates comprehensive GitHub wiki pages for software repositories. Built with TypeScript and powered by the Anthropic Claude Agent SDK, it analyzes codebases to produce structured, multi-page documentation including architectural overviews, component guides, and detailed area-specific pages. The tool supports flexible LLM backends (Agent SDK, Claude CLI, or Codex CLI) and offers both initial documentation generation and incremental updates.
+Wiki Bot is an AI-powered documentation generator that automatically creates comprehensive GitHub wiki documentation for codebases using the Anthropic Claude Agent SDK. Built with TypeScript and Node.js, this tool analyzes repository structure and source code to produce architectural overviews, feature-specific guides, and structured wiki pages with minimal manual intervention.
 
 ## Key Features
 
-- **Automated Wiki Generation**: Crawls repositories and generates complete wiki documentation with minimal configuration
-- **Architectural Analysis**: Identifies key architectural patterns, areas, and component relationships automatically
-- **Intelligent File Mapping**: Uses AI to determine which source files belong to each documentation section
-- **Multi-Phase Workflow**: Systematic approach creating Home, Architecture, and area-specific pages in sequence
-- **Incremental Documentation**: Supports updating existing wiki pages rather than regenerating from scratch
-- **Flexible LLM Providers**: Choose between Anthropic Agent SDK, Claude CLI, or Codex CLI for prompt execution
-- **GitHub Wiki Integration**: Direct integration with GitHub wiki repositories for automated publishing
+- **Automated Wiki Generation** – Analyzes codebases and generates structured wiki pages including home pages, architectural overviews, and area-specific documentation
+- **Intelligent Architectural Analysis** – Identifies key architectural patterns, components, and relationships to organize documentation logically
+- **Selective Regeneration** – Target specific source files to refresh only the affected documentation sections, minimizing API usage
+- **Flexible LLM Providers** – Supports Anthropic Agent SDK, Claude CLI, or Codex CLI backends for prompt execution
+- **Incremental Updates** – Reuses existing wiki content and applies targeted updates rather than regenerating from scratch
+- **Custom Templates** – Drop-in Markdown templates control page layout and structure for each documentation section
+- **GitHub Wiki Integration** – Direct integration with GitHub wiki repositories for automated documentation publishing
 
 ## Architecture Highlights
 
-- **Agent-Driven Architecture**: Built on the Claude Agent SDK with a streaming query interface for real-time documentation generation
-- **Multi-Phase Generation Pipeline**: Sequential workflow (crawl → home → architecture → areas) with intermediate persistence
-- **Template-Based Prompts**: Markdown prompt templates with variable injection stored in `src/prompts/` for easy iteration
-- **Configurable LLM Backend**: Abstracted query factory supports multiple execution modes (SDK, CLI wrappers, mock/test mode)
+- **Multi-Phase Documentation Workflow** – Sequential execution through repository crawling, home page generation, architectural analysis, area extraction, and detailed documentation for each identified component
+- **Prompt-Driven Generation** – Markdown-based prompt templates with variable injection enable easy iteration on documentation strategies without code changes
+- **Modular LLM Abstraction** – Query factory pattern supports multiple AI providers (Agent SDK, Claude CLI, Codex CLI) through a unified interface
 
 ## Important Directories
 
-- `src/`: Core TypeScript application source code including all generation logic and utilities
-- `src/prompts/`: Markdown-based AI prompt templates for each documentation generation phase
-- `src/github/`: GitHub wiki API integration for cloning, reading, and publishing wiki pages
-- `backlog/`: Project planning and TODO tracking for future enhancements
-- `.wiki/` (generated): Local clone of GitHub wiki repository for reading/writing documentation
-- `dist/`: Compiled JavaScript output from TypeScript build process
+- `src/` – Core application logic including the wiki generator, repository crawler, prompt system, and GitHub integration
+- `src/prompts/` – Markdown prompt templates for each documentation generation phase (home page, architecture, area documentation)
+- `src/templates/` – Customizable Markdown templates that control the structure and layout of generated wiki pages
+- `src/github/` – Git repository management and GitHub wiki writing utilities for automated documentation publishing
+- `.claude/` – Claude Code agent configuration for local development workflows
+- `backlog/` – Project planning and TODO tracking for feature development
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (v18 or higher recommended)
+- Node.js (ES Modules support required)
 - npm or compatible package manager
-- Anthropic API key (or Claude CLI / Codex CLI installed and authenticated)
-- Git installed and configured
+- Anthropic API key (when using Agent SDK provider)
+- Git installed and configured (for GitHub wiki integration)
 
 ### Setup
 
 1. Clone the repository and install dependencies:
    ```bash
-   git clone <your-repo-url>
+   git clone <repository-url>
    cd wiki_bot
    npm install
    ```
 
-2. Create `.env` file with your Anthropic credentials:
+2. Configure environment variables by creating a `.env` file:
    ```bash
-   cp .env.example .env
-   # Edit .env and add ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN
+   # Required for Agent SDK provider
+   ANTHROPIC_API_KEY=your_api_key_here
+   
+   # Optional: GitHub wiki integration
+   GITHUB_WIKI_URL=https://github.com/username/repo.wiki.git
+   GITHUB_TOKEN=your_github_token
    ```
 
-3. Build the project:
+3. Build and run the project:
    ```bash
    npm run build
+   npm start
    ```
 
-4. Run the bot in development mode:
+4. For development with hot-reload:
    ```bash
    npm run dev
    ```
 
-5. Or run in production mode:
+5. Type-check the codebase:
    ```bash
-   npm start
+   npm run type-check
    ```
 
 ## Documentation Links
 
-- [Architecture](Architecture.md) – Comprehensive architectural overview including patterns, key directories, component interactions, data flow, and system diagrams
+- [Architecture](Architecture.md) – Detailed architectural overview including component relationships, design patterns, and system organization
