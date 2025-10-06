@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
+* [[Configuration Logging]]
 * [[GitHub Wiki Integration]]
 * [[LLM-Powered Documentation Generation]]
 * [[Repository Analysis]]
