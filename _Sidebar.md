@@ -2,3 +2,4 @@
 * [[Architecture]]
 * [[AI Content Generation]]
 * [[Repository Analysis]]
+* [[Template Rendering]]
