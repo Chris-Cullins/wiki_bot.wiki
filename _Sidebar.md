@@ -1,4 +1,5 @@
 * [[Home]]
 * [[Architecture]]
+* [[GitHub Wiki Integration]]
 * [[LLM-Powered Documentation Generation]]
 * [[Repository Analysis]]
