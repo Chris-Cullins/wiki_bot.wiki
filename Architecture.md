@@ -2,47 +2,44 @@
 
 ## Summary
 
-This is a documentation automation system that analyzes TypeScript repositories and generates structured GitHub wiki content. The architecture follows a pipeline pattern with distinct stages: repository crawling, LLM-based analysis, and wiki publication. The system uses prompt templates to guide AI agents in extracting architectural patterns and producing consistent Markdown documentation.
+This is a TypeScript-based automated documentation generator that crawls source repositories and uses AI agents to produce comprehensive GitHub wiki pages. The system employs a modular pipeline architecture where repository analysis, AI-powered content generation, and Git-based wiki publishing work together to maintain up-to-date architectural documentation.
 
 ## Architectural Pattern
 
-- **Style**: Pipeline architecture with modular, single-responsibility components
-- **Key Technologies**: TypeScript, Node.js, GitHub API, LLM integration (Claude Agent SDK), Markdown templating
-- **Runtime**: Command-line interface with configuration-driven execution
+- **Style**: Modular pipeline with separation of concerns across crawling, generation, and publishing layers
+- **Key Technologies**: TypeScript, Node.js, Anthropic Agent SDK, GitHub API, Git CLI, Markdown templating
 
 ## Key Directories
 
-- `src/`: Core application logic including crawling, analysis orchestration, and wiki generation
-- `src/github/`: GitHub integration layer for repository management and wiki publishing
-- `src/prompts/`: LLM prompt templates defining analysis and documentation generation strategies
-- `src/templates/`: Markdown templates for wiki pages including architecture, area, and home page layouts
-- `backlog/`: Project planning and task tracking documentation
-- `.claude/`: Claude-specific configuration for agent behavior and settings
+- `src/`: Core application modules including configuration, logging, and orchestration entry point
+- `src/github/`: Git repository management and GitHub wiki interaction layer for cloning, committing, and pushing documentation
+- `src/prompts/`: AI agent prompt definitions for extracting architecture, identifying files, and generating documentation pages
+- `src/templates/`: Markdown templates for home pages, architecture overviews, and individual architectural area documentation
+- `backlog/`: Project planning and task tracking for feature development
+- `.claude/`: Claude Code configuration for custom settings and workflow integration
 
 ## Architectural Areas
 
-- **Repository Analysis** — Crawls source repositories to build a file tree and extract structural information, respecting .gitignore patterns
-- **LLM Orchestration** — Manages prompt loading, template rendering, and query construction to drive AI-based documentation generation
-- **Wiki Generation** — Coordinates the creation and updating of wiki pages by combining repository data with LLM analysis results
-- **GitHub Integration** — Handles Git operations, repository cloning, and wiki content publishing through the GitHub API
-- **Configuration & Logging** — Provides centralized configuration management and structured logging for observability
+- **Repository Analysis** — Crawls the target repository file structure and extracts code artifacts, building an in-memory representation of the codebase for analysis
+- **AI-Powered Generation** — Orchestrates AI agents using predefined prompts to analyze code structure, identify architectural patterns, and generate comprehensive documentation content
+- **Template Management** — Provides Markdown template rendering with variable substitution for consistent documentation formatting across home pages, architecture docs, and area-specific pages
+- **Git Integration** — Manages GitHub wiki repositories through Git operations including cloning, branching, committing changes, and pushing updates to remote
+- **Configuration & Orchestration** — Centralizes application configuration, logging infrastructure, and the main execution pipeline that coordinates analysis and publishing workflows
 
 ## Component Interactions
 
-- `wiki-generator.ts` orchestrates the overall pipeline, coordinating between crawling, analysis, and publication stages
-- `repo-crawler.ts` scans the target repository and provides file structure data to downstream components
-- `prompt-loader.ts` and `template-renderer.ts` work together to prepare LLM queries using template substitution
-- `query-factory.ts` constructs structured queries that combine prompts with repository context for LLM consumption
-- `github-wiki-writer.ts` and `git-repository-manager.ts` collaborate to clone wiki repositories and commit generated documentation
-- `index.ts` serves as the CLI entry point, parsing arguments and initializing the generation workflow
+- The main orchestrator (`wiki-generator.ts`) coordinates the entire pipeline, invoking the repository crawler, AI agents, and Git manager in sequence
+- `repo-crawler.ts` scans the target repository and builds a file tree, passing this structure to the query factory for AI processing
+- `query-factory.ts` selects and loads appropriate prompts from `src/prompts/`, sending them to AI agents for analysis and content generation
+- `template-renderer.ts` merges AI-generated content with Markdown templates from `src/templates/` to produce final documentation pages
+- `git-repository-manager.ts` handles all Git operations, while `github-wiki-writer.ts` writes generated pages to the wiki repository clone
+- Configuration flows from `config.ts` to all components, providing repository paths, GitHub credentials, and operational parameters
 
 ## Data Flow
 
-- **Input**: Target repository path → `repo-crawler.ts` scans filesystem → file tree structure
-- **Analysis**: File tree + prompt templates → `query-factory.ts` → LLM agent → architectural insights (JSON/Markdown)
-- **Generation**: LLM outputs + Markdown templates → `template-renderer.ts` → formatted wiki pages
-- **Publication**: Generated pages → `github-wiki-writer.ts` → Git operations → GitHub Wiki repository
-- **External Services**: GitHub API for wiki repository management, LLM service (Claude) for content generation
+- **Source Repository** → `repo-crawler.ts` reads file structure → **File Tree** → `query-factory.ts` constructs prompts with file context → **AI Agent** analyzes and generates content → **Markdown Content** → `template-renderer.ts` applies templates → **Rendered Pages** → `github-wiki-writer.ts` writes to wiki clone → `git-repository-manager.ts` commits and pushes → **GitHub Wiki**
+- External dependencies include the Anthropic API for AI agent execution and GitHub's Git hosting for wiki storage
+- The system maintains a local clone of the wiki repository as a working directory, performing all Git operations locally before pushing to the remote
 
 ## Diagram
 
@@ -50,15 +47,17 @@ This is a documentation automation system that analyzes TypeScript repositories 
 
 ```mermaid
 graph TD
-    CLI[index.ts CLI] --> WG[wiki-generator.ts]
-    WG --> RC[repo-crawler.ts]
-    RC --> QF[query-factory.ts]
-    QF --> PL[prompt-loader.ts]
-    QF --> LLM[LLM Agent]
-    LLM --> TR[template-renderer.ts]
-    TR --> GWW[github-wiki-writer.ts]
-    GWW --> GRM[git-repository-manager.ts]
-    GRM --> GH[GitHub Wiki Repo]
-    CONFIG[config.ts] --> WG
-    CONFIG --> GWW
+    Repo[Target Repository] --> Crawler[repo-crawler.ts]
+    Crawler --> QueryFactory[query-factory.ts]
+    QueryFactory --> Prompts[prompts/]
+    QueryFactory --> Agent[AI Agent SDK]
+    Agent --> Templates[template-renderer.ts]
+    TemplateFiles[templates/] --> Templates
+    Templates --> Writer[github-wiki-writer.ts]
+    Writer --> GitMgr[git-repository-manager.ts]
+    GitMgr --> Wiki[GitHub Wiki]
+    Config[config.ts] --> Orchestrator[wiki-generator.ts]
+    Orchestrator --> Crawler
+    Orchestrator --> Writer
+    Orchestrator --> GitMgr
 ```
