@@ -1,5 +1,6 @@
 * [[Home]]
 * [[Architecture]]
 * [[AI Content Generation]]
+* [[Git Wiki Publishing]]
 * [[Repository Analysis]]
 * [[Template Rendering]]
