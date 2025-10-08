@@ -1,4 +1,5 @@
 * [[Home]]
 * [[Architecture]]
 * [[CLI Orchestration Runtime Control]]
+* [[LLM Provider Abstraction]]
 * [[Repository Discovery]]
