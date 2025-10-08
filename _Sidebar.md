@@ -4,3 +4,4 @@
 * [[Documentation Synthesis]]
 * [[LLM Provider Abstraction]]
 * [[Repository Discovery]]
+* [[Wiki Persistence GitOps]]
