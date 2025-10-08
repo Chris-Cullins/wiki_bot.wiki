@@ -1,47 +1,38 @@
 # Architecture
-
 ## Summary
-
-This is a Node.js-based automated documentation generator that crawls software repositories and produces comprehensive GitHub Wiki pages using AI-powered analysis. The application follows a modular pipeline architecture, orchestrating file discovery, AI-driven content generation, and Git-based wiki publishing through distinct processing stages.
+Wiki Bot is a modular Node.js CLI that automates GitHub wiki generation by chaining repository analysis, LLM prompting, and Git-backed publishing. The system emphasizes repeatable pipelines and incremental updates so architectural documentation stays aligned with the evolving codebase.
 
 ## Architectural Pattern
-
-- **Style**: Pipeline/ETL (Extract-Transform-Load) with modular components
-- **Key Technologies**: Node.js, TypeScript, Anthropic SDK (AI generation), Git/GitHub API, Markdown templating
+- **Style**: Layered orchestration pipeline with integration adapters
+- **Key Technologies**: Node.js (ESM), TypeScript, Anthropic Claude Agent SDK, Codex/Claude CLI fallbacks, Git CLI, filesystem streaming APIs
 
 ## Key Directories
-
-- `src/`: Core application logic including pipeline orchestration and component implementations
-- `src/github/`: Git repository management and GitHub Wiki writing modules
-- `src/prompts/`: AI prompt templates for architectural analysis and documentation generation
-- `src/templates/`: Markdown templates for wiki page structure (home, architecture, area docs)
-- `.claude/`: Claude Code configuration for development workflows
-- `backlog/`: Project planning and TODO tracking
+- `src/`: CLI entry point, configuration loading, logging, and the core orchestration workflow.
+- `src/github/`: GitHub wiki persistence, including git clone/update and Markdown page management.
+- `src/prompts/`: Prompt templates fed to the LLM for each documentation task and update mode.
+- `src/templates/`: Markdown scaffolds applied to LLM outputs for consistent wiki formatting.
+- `.claude/`: Local Agent SDK settings that tune provider behavior and authentication.
+- `backlog/`: Roadmap and TODO tracking that informs planned CI and refinement features.
 
 ## Architectural Areas
-
-- **Repository Analysis** — Crawls source code repositories to discover files and extract structural information for documentation generation
-- **AI Content Generation** — Leverages large language models to analyze code architecture, identify logical areas, and generate descriptive documentation
-- **Template Rendering** — Manages Markdown template processing and variable substitution for consistent wiki page formatting
-- **Git/Wiki Publishing** — Handles Git operations and GitHub Wiki updates, managing the commit and push workflow for generated documentation
-- **Configuration Management** — Centralizes application settings, file filtering rules, and AI model parameters
+- **CLI Orchestration & Runtime Control** — `src/index.ts`, `config.ts`, and `logging.ts` parse CLI flags, load environment-driven configuration, establish logging, and sequence the full documentation run.
+- **Repository Discovery** — `repo-crawler.ts` traverses the filesystem with ignore rules to emit a `FileNode` tree and flat file list used to scope documentation.
+- **LLM Provider Abstraction** — `query-factory.ts` and `mock-agent-sdk.ts` select Anthropic SDK, Claude CLI, or Codex CLI, handle process spawning, and offer deterministic mocks for test mode.
+- **Documentation Synthesis** — `wiki-generator.ts`, `prompt-loader.ts`, and `template-renderer.ts` assemble prompts, stream LLM responses, enforce outline completeness, and render final Markdown pages.
+- **Wiki Persistence & GitOps** — `github/git-repository-manager.ts` and `github/github-wiki-writer.ts` manage cloning, cleaning, and pushing the GitHub wiki repository while generating navigation aids.
 
 ## Component Interactions
-
-- `repo-crawler.ts` discovers repository files and passes structured metadata to `wiki-generator.ts`
-- `wiki-generator.ts` orchestrates the documentation pipeline by invoking `query-factory.ts` to execute AI prompts
-- `query-factory.ts` loads prompts from `prompts/` via `prompt-loader.ts` and interfaces with the Anthropic SDK
-- `template-renderer.ts` merges AI-generated content with templates from `templates/` to produce final Markdown
-- `github-wiki-writer.ts` consumes rendered documents and uses `git-repository-manager.ts` to commit/push to the wiki repository
-- `index.ts` serves as the application entry point, coordinating the full pipeline from discovery through publishing
+- CLI bootstraps configuration, enables debug logging, and constructs a query function via `createQueryFunction`.
+- `RepoCrawler` generates structure metadata consumed by `WikiGenerator` to contextualize LLM prompts and selective updates.
+- `WikiGenerator` orchestrates home, architecture, and area documentation while delegating templating and existing content reuse.
+- When wiki publishing is configured, `GitHubWikiWriter` stages page updates, manages sidebar regeneration, and commits through `GitRepositoryManager`.
+- Debug logging captures prompt/response transcripts to aid iterative refinement without disrupting the main control flow.
 
 ## Data Flow
-
-- **Input**: Source code repository path → `repo-crawler.ts` scans files matching configured patterns
-- **Analysis**: File metadata → `query-factory.ts` sends structured queries to AI models for architectural extraction
-- **Synthesis**: AI responses → `template-renderer.ts` populates Markdown templates with generated content
-- **Output**: Rendered documentation → `github-wiki-writer.ts` commits to local wiki clone → pushes to GitHub remote
-- **External Services**: Anthropic API for AI generation, GitHub for wiki repository hosting
+- Repository files → `RepoCrawler` builds `FileNode` tree and file list for downstream targeting.
+- Structure metadata + configuration → `WikiGenerator` composes prompts and depth instructions for the chosen LLM provider.
+- Prompts → External LLM (Anthropic Agent SDK, Claude CLI, or Codex CLI) → Markdown drafts normalized by templates.
+- Generated pages → Optional `GitHubWikiWriter` → Git operations that persist to the GitHub wiki remote.
 
 ## Diagram
 
@@ -49,14 +40,9 @@ This is a Node.js-based automated documentation generator that crawls software r
 
 ```mermaid
 graph TD
-    A[repo-crawler] --> B[wiki-generator]
-    B --> C[query-factory]
-    C --> D[prompt-loader]
-    C --> E[Anthropic API]
-    B --> F[template-renderer]
-    F --> G[github-wiki-writer]
-    G --> H[git-repository-manager]
-    H --> I[GitHub Wiki]
-    D --> C
-    E --> C
+    I[CLI Runner] --> C[Config & Logger]
+    I --> R[RepoCrawler]
+    R --> G[WikiGenerator]
+    G --> L[LLM Provider]
+    G --> W[GitHub Wiki Repo]
 ```
