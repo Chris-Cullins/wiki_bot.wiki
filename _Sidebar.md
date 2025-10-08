@@ -1,7 +1,1 @@
 * [[Home]]
-* [[Architecture]]
-* [[AI Content Generation]]
-* [[Configuration Management]]
-* [[Git Wiki Publishing]]
-* [[Repository Analysis]]
-* [[Template Rendering]]

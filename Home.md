@@ -1,70 +1,38 @@
 # Home
-
 ## Project Snapshot
-
-Wiki Bot is an AI-powered documentation generator that automatically creates comprehensive GitHub wiki documentation for codebases using the Anthropic Claude Agent SDK. Built with TypeScript and Node.js, it orchestrates a multi-phase workflow to crawl repositories, analyze architectural patterns, and generate structured Markdown pages tailored to each codebase's unique structure.
+Wiki Bot automates end-to-end GitHub wiki creation for codebases by orchestrating repository analysis, prompt-driven drafting, and publishing workflows. The TypeScript/Node.js application leans on the Anthropic Claude Agent SDK (or CLI fallbacks) to mine architecture insights and stream polished documentation. Its modular pipeline keeps prompts, templates, and storage concerns cleanly separated for reuse across projects.
 
 ## Key Features
-
-- **Automated Documentation Generation**: Analyzes codebases and generates structured wiki pages including home, architecture overview, and area-specific documentation
-- **Architectural Analysis**: Identifies key architectural patterns and extracts logical "slices" that represent distinct areas of functionality
-- **Intelligent File Mapping**: Maps source files to relevant documentation sections using AI-driven analysis
-- **Multi-Phase Workflow**: Systematic approach spanning repository crawling, overview generation, area extraction, and detailed documentation
-- **Flexible LLM Providers**: Default Anthropic Agent SDK with optional support for local Claude CLI or Codex CLI to manage usage
-- **Incremental Updates**: Selective regeneration targeting specific source files, with planned CI/CD integration for automated PR documentation review
+- Repository crawler builds an ignore-aware `FileNode` tree so prompts only reference meaningful source assets.
+- Prompt loader and templates compose consistent Markdown briefs for home, architecture, and area-specific pages.
+- Wiki generator coordinates Claude interactions, result normalization, and page regeneration depth controls.
+- GitHub wiki writer optionally clones, cleans, and pushes markdown updates with configurable modes.
+- CLI supports selective regeneration, documentation depth overrides, and verbose debug or transcript logging.
 
 ## Architecture Highlights
-
-- **Orchestrated Workflow**: The `WikiGenerator` class (src/wiki-generator.ts:19) coordinates all documentation generation phases using the Claude Agent SDK streaming API
-- **Template-Driven Prompts**: Markdown prompt files in `src/prompts/` use variable injection (`{{variableName}}`) to maintain separation between prompt logic and code
-- **Gitignore-Aware Crawling**: The `RepoCrawler` (src/repo-crawler.ts) respects `.gitignore` rules and skips generated folders (`.wiki/`, `.wiki.ao/`) to build a clean repository structure
+- Stateless pipeline orchestrated by `WikiGenerator` calls Claude via pluggable providers while `RepoCrawler` supplies hierarchical context.
+- GitHub integration (`GitRepositoryManager`, `GitHubWikiWriter`) encapsulates wiki checkout, sidebar generation, and commit/push lifecycles.
 
 ## Important Directories
-
-- `src/`: Core application source code including orchestration, crawling, prompt loading, and GitHub integration
-- `src/prompts/`: Markdown files containing AI prompts for each generation task (home page, architecture, areas, updates)
-- `src/templates/`: Drop-in Markdown templates controlling page layout per section (home, architecture, area)
-- `src/github/`: Git repository management and GitHub wiki writer for cloning, reading, and committing documentation
-- `backlog/`: Project roadmap and TODO items tracking upcoming features like CI integration and incremental git diff updates
-- `.claude/`: Claude Code settings for local development
+- `src/`: Core runtime including the CLI entrypoint, configuration, crawler, and wiki generation orchestration.
+- `src/github/`: Git repository helpers and wiki writer responsible for cloning, cleaning, and publishing markdown pages.
+- `src/prompts/`: Markdown prompt templates for each documentation task (home, architecture, area extraction, updates).
+- `src/templates/`: Rendered Markdown skeletons used to wrap Claude output with consistent layout and headings.
+- `.claude/`: Local agent SDK configuration such as `settings.local.json` for authentication and runtime defaults.
+- `backlog/`: Project TODOs and roadmap items that guide future automation phases.
 
 ## Getting Started
-
 ### Prerequisites
-
-- Node.js (with ES Modules support)
-- npm or equivalent package manager
-- Anthropic API key (or local Claude CLI / Codex CLI installation)
+- Node.js 18+ and npm
+- Anthropic API key (`ANTHROPIC_AUTH_TOKEN` or `ANTHROPIC_API_KEY`) unless using CLI providers
+- Optional: Claude CLI or Codex CLI binaries if selecting those providers
+- Git credentials with access to the target repository and wiki (for publishing)
 
 ### Setup
-
-1. Clone the repository and install dependencies:
-   ```bash
-   npm install
-   ```
-
-2. Create a `.env` file with your Anthropic API credentials:
-   ```bash
-   cp .env.example .env
-   # Edit .env to add ANTHROPIC_AUTH_TOKEN or ANTHROPIC_API_KEY
-   ```
-
-3. Build and run the project:
-   ```bash
-   npm run build
-   npm start
-   ```
-
-4. For development mode with automatic TypeScript execution:
-   ```bash
-   npm run dev
-   ```
-
-5. Optional: Run selective regeneration for a specific source file:
-   ```bash
-   npm run dev -- --target-file src/wiki-generator.ts
-   ```
+1. Clone the repository, enter the project directory, and install dependencies with `npm install`.
+2. Copy `.env.example` to `.env`, then populate API credentials, repository paths, and provider overrides as needed.
+3. Compile and validate the project with `npm run build` followed by `npm run type-check`; start iterative runs with `npm run dev` or production mode via `npm start`.
 
 ## Documentation Links
-
-- [Architecture](Architecture.md) – Architectural patterns, key directories, component interactions, and system diagrams
+- [Architecture](Architecture.md) – High-level system intent, workflow phases, and long-term documentation goals.
+- [Agents](AGENTS.md) – Guidance on integrating Anthropic agents, workflows, and operational best practices for this bot.
